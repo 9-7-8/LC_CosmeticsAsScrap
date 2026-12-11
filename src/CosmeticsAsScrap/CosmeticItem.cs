@@ -27,7 +27,7 @@ namespace CosmeticsAsScrap
             if (basePrefab == null) { Plugin.Log.LogError("No usable vanilla scrap prefab to copy; Cosmetic not registered."); return; }
 
             // LethalLib's clone gives a stable GlobalObjectIdHash from our assembly name + prefab name (verified in LethalLib source).
-            Prefab = NetworkPrefabs.CloneNetworkPrefab(basePrefab, "CAS_Cosmetic");
+            Prefab = LethalLib.Modules.NetworkPrefabs.CloneNetworkPrefab(basePrefab, "CAS_Cosmetic");
             if (!nm.NetworkConfig.Prefabs.Contains(Prefab)) nm.AddNetworkPrefab(Prefab); // in case LethalLib's own pass already ran
 
             // Swap the base item's script (GiftBoxItem for the Gift) for ours, keeping what GrabbableObject holds

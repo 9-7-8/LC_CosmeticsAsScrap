@@ -67,7 +67,7 @@ namespace CosmeticsAsScrap
             if (addedEntry)
             {
                 // A moon LethalLib didn't reach (some custom moons build their table late). Add for this round only.
-                entry = new SpawnableItemWithRarity { spawnableItem = CosmeticItem.Item, rarity = 0 }; // GUESS (v81 ctor/fields)
+                entry = new SpawnableItemWithRarity(CosmeticItem.Item, 0); // v81: the only constructor is (Item newItem, int newRarity) (checked 2026-12-11)
                 table.Add(entry);
             }
             oldRarity = entry.rarity;
