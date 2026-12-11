@@ -91,7 +91,7 @@ Her addition: at the Company, put a piece in, pay a small fee, and get a differe
 - **The value stays the same**, because value comes from how often pieces spawn, not from the cosmetic.
 - **In place [default]:** the piece in your hand changes into the new cosmetic. Once there's a real machine model, it can drop the new piece out of a chute instead; that needs a networked spawn, so it waits for the model.
 - **Where:** beside the Company sell desk, `MachineOffset` **[default 2.5 m to the side]**. Every player builds the same machine locally when the Company loads, so it needs no network object. The host only accepts a re-roll from someone within `MachineReach` **[default 3 m]**.
-- **Look:** a stand-in box in the present's purple until she picks a model. It needs no rig unless the handle or door should move.
+- **Look:** "Gachapon Machine" by Stephanie V (@Booftus), CC BY 4.0, recoloured to dull grey, orange and red and resized to 1.6 m (`MachineModel.cs`). If the model fails to load, a box in the present's purple stands in.
 - **Prompt:** "Re-roll cosmetic ($10) : [E]" while holding a piece; "Hold a cosmetic to re-roll it" otherwise.
 - **Messages:** `CAS_RerollRequest` (client → host), `CAS_Rerolled` (host → all: piece, new cosmetic, new crew balance), `CAS_RerollResult` (host → requester, on refusal). The new balance rides in `CAS_Rerolled` so every player's terminal agrees.
 

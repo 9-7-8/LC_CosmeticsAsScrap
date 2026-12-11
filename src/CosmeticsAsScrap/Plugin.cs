@@ -94,6 +94,9 @@ namespace CosmeticsAsScrap
             RerollMachine.StartWatcher();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
             Log.LogInfo($"{Name} {Version} loaded");
+#if DEBUG
+            Tests.SelfTest.StartIfAsked(); // test code: Debug builds only
+#endif
         }
     }
 }

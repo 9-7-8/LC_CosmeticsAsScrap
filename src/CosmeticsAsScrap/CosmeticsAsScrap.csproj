@@ -20,6 +20,16 @@
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.2" PrivateAssets="all" />
   </ItemGroup>
 
+  <!-- the self-test is test code: only in Debug builds, never in a release -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- re-roll machine model: "Gachapon Machine" by Stephanie V (@Booftus), CC BY 4.0; built by the art folder's build_machine.sh -->
+    <EmbeddedResource Include="Assets\cas_machine" LogicalName="CosmeticsAsScrap.cas_machine" />
+  </ItemGroup>
+
   <ItemGroup>
     <Reference Include="BepInEx"><HintPath>$(Profile)\BepInEx\core\BepInEx.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="0Harmony"><HintPath>$(Profile)\BepInEx\core\0Harmony.dll</HintPath><Private>false</Private></Reference>

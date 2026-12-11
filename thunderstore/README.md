@@ -16,3 +16,6 @@ How many pieces per moon and the guaranteed minimum, their total value per moon,
 
 ## Works with
 MoreCompany 1.14.0 on v81. More Suits and TooManySuits work as they are, because CAS adds and moves no suits. If a mod hides or replaces the suit rack (SuitLocker, suitsTerminal), CAS lets you add a piece by using it anywhere in the ship.
+
+## Credits
+Re-roll machine model: "Gachapon Machine" by Stephanie V (@Booftus) on Sketchfab (https://sketchfab.com/3d-models/gachapon-machine-ba7dd992be614b3185d24177dde6a127), licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Recoloured to the game's greys, orange and red; resized.

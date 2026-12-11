@@ -48,14 +48,17 @@ namespace CosmeticsAsScrap
             root.transform.position = desk.TransformPoint(ParseVector(Plugin.MachineOffset.Value, new Vector3(2.5f, 0f, 0f)));
             root.transform.rotation = desk.rotation;
 
-            // Stand-in body: a box 0.8 x 1.6 x 0.8 m, standing on the floor.
-            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            body.name = "Body";
-            body.transform.SetParent(root.transform, false);
-            body.transform.localScale = new Vector3(0.8f, 1.6f, 0.8f);
-            body.transform.localPosition = new Vector3(0f, 0.8f, 0f);
             var paint = CosmeticItem.Prefab != null ? CosmeticItem.Prefab.GetComponentInChildren<MeshRenderer>(true) : null;
-            if (paint != null) body.GetComponent<MeshRenderer>().sharedMaterial = paint.sharedMaterial; // HDRP-safe; the primitive's default shader shows pink
+            if (!MachineModel.Place(root.transform, paint != null ? paint.sharedMaterial : null))
+            {
+                // Fallback if the bundle didn't load: a box 0.8 x 1.6 x 0.8 m, standing on the floor.
+                var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                body.name = "Body";
+                body.transform.SetParent(root.transform, false);
+                body.transform.localScale = new Vector3(0.8f, 1.6f, 0.8f);
+                body.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+                if (paint != null) body.GetComponent<MeshRenderer>().sharedMaterial = paint.sharedMaterial; // HDRP-safe; the primitive's default shader shows pink
+            }
 
             // The interact box, the way TooManySuits builds its page buttons (proven to work in v81-era LC).
             var triggerGo = new GameObject("Trigger");

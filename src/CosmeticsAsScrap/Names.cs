@@ -48,8 +48,27 @@ namespace CosmeticsAsScrap
             return found;
         }
 
-        public static List<string> SplitList(string csv) =>
-            (csv ?? "").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+        /// <summary>
+        /// Splits a comma-separated list of cosmetic IDs. Some cosmetic IDs contain a comma themselves (seen in the pack:
+        /// "SpookyFingas,BongoCat"), so a run of parts that together spell a registered ID is read as that one ID.
+        /// </summary>
+        public static List<string> SplitList(string csv)
+        {
+            var parts = (csv ?? "").Split(',').Select(x => x.Trim()).ToList();
+            var known = CosmeticRegistry.cosmeticInstances;
+            var result = new List<string>();
+            for (int i = 0; i < parts.Count; i++)
+            {
+                int take = 1;
+                if (known != null)
+                    for (int j = parts.Count; j > i + 1; j--)
+                        if (known.ContainsKey(string.Join(",", parts.Skip(i).Take(j - i)))) { take = j - i; break; }
+                string item = string.Join(",", parts.Skip(i).Take(take));
+                i += take - 1;
+                if (item.Length > 0) result.Add(item);
+            }
+            return result;
+        }
 
         /// <summary>Exact ID, or a pattern ending in * that matches a prefix. Case-insensitive.</summary>
         public static bool Matches(string pattern, string id)

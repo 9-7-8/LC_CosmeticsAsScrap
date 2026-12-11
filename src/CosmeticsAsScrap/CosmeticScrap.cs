@@ -132,6 +132,7 @@ namespace CosmeticsAsScrap
             SetBaseHidden(false); // the recolored present shows until (and unless) the cosmetic is drawn
 
             if (!Plugin.ShowCosmeticOnItem.Value) return;
+            LazyLoad(CosmeticId);
             if (!CosmeticRegistry.cosmeticInstances.TryGetValue(CosmeticId, out var instance) || instance == null) return;
 
             try
@@ -149,7 +150,7 @@ namespace CosmeticsAsScrap
 
                 // Scale so the largest side is ItemVisualSize, then centre it on the item.
                 var renderers = visual.GetComponentsInChildren<Renderer>(true);
-                if (renderers.Length == 0) { Destroy(visual); visual = null; return; }
+                if (renderers.Length == 0) { Plugin.Log.LogWarning($"{CosmeticId} has no model to draw; showing the present."); Destroy(visual); visual = null; return; }
                 Bounds b = renderers[0].bounds;
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
                 float largest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
@@ -169,6 +170,26 @@ namespace CosmeticsAsScrap
                 visual = null;
                 SetBaseHidden(false);
             }
+        }
+
+        // Lazy Cosmetics (9_7_8.LazyCosmetics) registers an empty stand-in until MoreCompany's ApplyCosmetic asks for the
+        // cosmetic; copying the stand-in draws nothing. Ask it to load the real model first, through the same call its
+        // ApplyCosmetic hook makes. Without Lazy Cosmetics this does nothing.
+        private static System.Reflection.MethodInfo lazyEnsure;
+        private static bool lazyLooked;
+        private static void LazyLoad(string id)
+        {
+            if (!lazyLooked)
+            {
+                lazyLooked = true;
+                lazyEnsure = System.Type.GetType("LazyCosmetics.Lazy, LazyCosmetics")?.GetMethod("EnsureLoaded",
+                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic,
+                    null, new[] { typeof(string) }, null);
+                if (lazyEnsure != null) Plugin.Log.LogInfo("Lazy Cosmetics found; pieces load their cosmetic's model on first show.");
+            }
+            if (lazyEnsure == null) return;
+            try { lazyEnsure.Invoke(null, new object[] { id }); }
+            catch (System.Exception e) { Plugin.Log.LogWarning($"Lazy Cosmetics couldn't load {id}: {e.GetBaseException().Message}"); }
         }
 
         /// <summary>forceRenderingOff survives the game's own renderer.enabled toggling.</summary>
