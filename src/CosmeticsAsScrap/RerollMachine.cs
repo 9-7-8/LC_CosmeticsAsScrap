@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using GameNetcodeStuff;
 using UnityEngine;
 
@@ -29,9 +30,18 @@ namespace CosmeticsAsScrap
                 nextCheck = Time.unscaledTime + 1f;
                 if (!Plugin.EnableReroll.Value || Current != null) return;
                 var desk = FindObjectOfType<DepositItemsDesk>(); // GUESS (v81 name): only exists in the Company scene
-                if (desk != null) Build(desk.transform);
+                if (desk != null) Build(Anchor(desk));
             }
         }
+
+        /// <summary>
+        /// Where the counter really is. In v81 the DepositItemsDesk component's own transform sits in mid-air about 55 m
+        /// from the counter (checked 2026-12-11); the trigger where items are put down is on the counter itself.
+        /// </summary>
+        internal static Transform Anchor(DepositItemsDesk desk) =>
+            desk.triggerCollider != null ? desk.triggerCollider.transform
+            : desk.triggerScript != null ? desk.triggerScript.transform
+            : desk.transform;
 
         public static void StartWatcher()
         {
@@ -45,8 +55,8 @@ namespace CosmeticsAsScrap
             var root = new GameObject("CAS_RerollMachine");
             // Built in the desk's scene, so it goes away when the Company scene unloads.
             root.transform.SetParent(desk.parent, true);
-            root.transform.position = desk.TransformPoint(ParseVector(Plugin.MachineOffset.Value, new Vector3(2.5f, 0f, 0f)));
             root.transform.rotation = desk.rotation;
+            root.transform.position = FindSpot(desk);
 
             var paint = CosmeticItem.Prefab != null ? CosmeticItem.Prefab.GetComponentInChildren<MeshRenderer>(true) : null;
             if (!MachineModel.Place(root.transform, paint != null ? paint.sharedMaterial : null))
@@ -72,7 +82,35 @@ namespace CosmeticsAsScrap
             machine.trigger = CreateTrigger(triggerGo);
             machine.trigger.onInteract.AddListener(machine.OnInteract);
             Current = machine;
-            Plugin.Log.LogInfo("Re-roll machine placed at the Company.");
+            Plugin.Log.LogInfo($"Re-roll machine placed at the Company, {Vector3.Distance(root.transform.position, desk.position):0.0} m from the sell desk.");
+        }
+
+        /// <summary>
+        /// Where the machine stands: the configured offset from the desk if there's floor under it and room for the
+        /// machine, otherwise the first of a few spots around the desk that has both. The desk's own axes differ
+        /// between game versions and modded Company moons, so the offset alone can land outside the building.
+        /// </summary>
+        private static Vector3 FindSpot(Transform desk)
+        {
+            var wanted = ParseVector(Plugin.MachineOffset.Value, new Vector3(2.5f, 0f, 0f));
+            var tries = new List<Vector3> { wanted };
+            foreach (float d in new[] { 2.5f, 3.5f, 1.8f })
+                foreach (var dir in new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back })
+                    tries.Add(dir * d);
+            int mask = StartOfRound.Instance != null ? StartOfRound.Instance.collidersAndRoomMaskAndDefault : ~0;
+            float deskY = desk.position.y;
+            for (int i = 0; i < tries.Count; i++)
+            {
+                var p = desk.position + desk.rotation * tries[i]; // not TransformPoint: the trigger may be scaled
+                if (!Physics.Raycast(new Vector3(p.x, deskY + 1.5f, p.z), Vector3.down, out var floor, 5f, mask, QueryTriggerInteraction.Ignore)) continue;
+                var centre = floor.point + Vector3.up * 0.95f;
+                bool blocked = Physics.CheckBox(centre, new Vector3(0.4f, 0.75f, 0.4f), desk.rotation, mask, QueryTriggerInteraction.Ignore);
+                if (blocked) continue;
+                if (i > 0) Plugin.Log.LogInfo($"Re-roll machine: no room at MachineOffset {wanted}; using {tries[i]} from the desk instead.");
+                return floor.point;
+            }
+            Plugin.Log.LogWarning("Re-roll machine: found no floor with room beside the desk; standing it at MachineOffset anyway.");
+            return desk.position + desk.rotation * wanted;
         }
 
         private static InteractTrigger CreateTrigger(GameObject go)

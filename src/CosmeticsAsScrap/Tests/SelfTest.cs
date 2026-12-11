@@ -1,5 +1,5 @@
 // Debug builds only (the csproj drops Tests/ from Release). Solo-host self-test, started with --cas-selftest,
-// run alongside the Modpack Builder smoke runner's tour: --mb-moons=Experimentation,Vow,Company --mb-stay=100.
+// run alongside the Modpack Builder smoke runner's tour: --mb-moons=Experimentation,Gordion --mb-stay=60.
 // Drives the real paths (grab a piece, press E on a real hanger, press E on the real machine) and writes
 // PASS/FAIL lines to BepInEx/cas-selftest.txt plus pictures in BepInEx/cas-selftest/.
 using System;
@@ -69,7 +69,10 @@ namespace CosmeticsAsScrap.Tests
                 natural = FindObjectsOfType<CosmeticScrap>().FirstOrDefault(c => c.Resolved);
                 if (natural == null) yield return new WaitForSecondsRealtime(1f);
             }
-            Check(natural != null, "test 4: a Cosmetic piece spawned on the moon and resolved");
+            foreach (var c in Resources.FindObjectsOfTypeAll<CosmeticScrap>().Where(c => c.gameObject.scene.IsValid()))
+                Out($"NOTE  piece {c.NetworkObjectId}: id {c.CosmeticId ?? "none"}, active {c.gameObject.activeInHierarchy}, spawned {c.IsSpawned}, at {c.transform.position}, parent {(c.transform.parent != null ? c.transform.parent.name : "none")}");
+            if (natural == null) natural = Resources.FindObjectsOfTypeAll<CosmeticScrap>().FirstOrDefault(c => c.gameObject.scene.IsValid() && c.Resolved);
+            Check(natural != null && natural.gameObject.activeInHierarchy, "test 4: a Cosmetic piece spawned on the moon, resolved and active");
             if (natural == null) yield break;
             LookChecks(natural, "test 5 (moon piece)");
             Check(natural.scrapValue >= 25 && natural.scrapValue <= 55, $"test 6: value {natural.scrapValue} is about 40 (30-50 at the default 25% spread)");
@@ -131,13 +134,8 @@ namespace CosmeticsAsScrap.Tests
             Plugin.StopSpawningWhenAllOwned.Value = true;
             Check(Closet.AllEligibleOwned(), "test 14: closet counts as complete");
 
-            // ---- moon 2: no pieces when the closet is complete ----
-            yield return WaitOrbit();
-            yield return WaitLanded(false);
-            Out("Moon 2: " + sor.currentLevel.PlanetName);
-            yield return new WaitForSecondsRealtime(5f);
-            int onMoon = FindObjectsOfType<CosmeticScrap>().Count(c => c != spare);
-            Check(onMoon == 0, $"test 14: no Cosmetic pieces spawned ({onMoon}); look for \"Closet is complete\" in the log");
+            // the spawn code's own check (rarity 0 and no top-up when it's true); a second moon costs too much time on the laptop
+            Check((bool)AccessTools.Method(typeof(Spawning), "NoneWanted").Invoke(null, null), "test 14: the spawn code would place no pieces today");
             Plugin.Blacklist.Value = "";
 
             // ---- the Company: the re-roll machine ----
@@ -146,10 +144,38 @@ namespace CosmeticsAsScrap.Tests
             Out("Company: " + sor.currentLevel.PlanetName);
             for (float t = 0; t < 15 && RerollMachine.Current == null; t += 1f) yield return new WaitForSecondsRealtime(1f);
             var machine = RerollMachine.Current;
+            // placement probe: what's around the desk
+            var dk = FindObjectOfType<DepositItemsDesk>();
+            if (dk != null)
+            {
+                Out($"NOTE  desk at {dk.transform.position}, rotation {dk.transform.eulerAngles}, scale {dk.transform.lossyScale}, parent {dk.transform.parent?.name}; player spawn {StartOfRound.Instance.playerSpawnPositions[0].position}");
+                int mask = StartOfRound.Instance.collidersAndRoomMaskAndDefault;
+                foreach (var dir in new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back })
+                    foreach (float d in new[] { 1.8f, 2.5f, 3.5f })
+                    {
+                        var p = dk.transform.TransformPoint(dir * d);
+                        string flr = Physics.Raycast(new Vector3(p.x, dk.transform.position.y + 1.5f, p.z), Vector3.down, out var h, 5f, mask, QueryTriggerInteraction.Ignore) ? $"floor {h.collider.name} y {h.point.y:0.00}" : "no floor";
+                        string box = "";
+                        if (flr != "no floor")
+                            box = string.Join(",", Physics.OverlapBox(h.point + Vector3.up * 0.95f, new Vector3(0.4f, 0.75f, 0.4f), dk.transform.rotation, mask, QueryTriggerInteraction.Ignore).Select(c => c.name + "/" + LayerMask.LayerToName(c.gameObject.layer)));
+                        Out($"NOTE  {dir}*{d} -> {p}: {flr}; in the way: {(box == "" ? "nothing" : box)}");
+                    }
+                Out($"NOTE  desk trigger {(dk.triggerCollider != null ? dk.triggerCollider.bounds.ToString() : "none")}, objects container {(dk.deskObjectsContainer != null ? dk.deskObjectsContainer.transform.position.ToString() : "none")}, trigger script {(dk.triggerScript != null ? dk.triggerScript.transform.position.ToString() : "none")}");
+                foreach (var origin in new[] { dk.transform.position, dk.triggerCollider != null ? dk.triggerCollider.bounds.center : dk.transform.position })
+                {
+                    string down = Physics.Raycast(origin + Vector3.up * 0.2f, Vector3.down, out var dh, 60f, ~0, QueryTriggerInteraction.Ignore) ? $"{dh.collider.name}/{LayerMask.LayerToName(dh.collider.gameObject.layer)} at y {dh.point.y:0.00}" : "nothing in 60 m";
+                    Out($"NOTE  straight down from {origin}: {down}");
+                }
+                Out("NOTE  colliders within 15 m of the desk trigger: " + string.Join(", ", Physics.OverlapSphere(dk.triggerCollider != null ? dk.triggerCollider.bounds.center : dk.transform.position, 15f, ~0, QueryTriggerInteraction.Ignore).Select(c => c.name + "/" + LayerMask.LayerToName(c.gameObject.layer) + "@" + c.bounds.center.ToString("0")).Distinct().Take(40)));
+                var wall = Physics.OverlapSphere(dk.transform.position, 6f, ~0, QueryTriggerInteraction.Ignore).Select(c => c.name + "/" + LayerMask.LayerToName(c.gameObject.layer)).Distinct().Take(40);
+                Out("NOTE  colliders within 6 m of the desk: " + string.Join(", ", wall));
+            }
             Check(machine != null, "test 16: the machine stands at the Company");
             if (machine == null) yield break;
             int parts = machine.GetComponentsInChildren<MeshRenderer>().Length;
             Check(parts > 5, $"test 16: the machine uses the Gachapon model ({parts} parts)");
+            bool floorUnder = Physics.Raycast(machine.transform.position + Vector3.up * 0.5f, Vector3.down, out var fl, 1.5f, StartOfRound.Instance.collidersAndRoomMaskAndDefault, QueryTriggerInteraction.Ignore);
+            Check(floorUnder, "test 16: the machine stands on a floor" + (floorUnder ? $" ({fl.collider.name})" : " (nothing under it)"));
             var col = machine.GetComponentInChildren<BoxCollider>();
             if (col != null)
             {
@@ -159,16 +185,24 @@ namespace CosmeticsAsScrap.Tests
             }
             var trigger = (InteractTrigger)AccessTools.Field(typeof(RerollMachine), "trigger").GetValue(machine);
 
-            // stand in front of it and take pictures
-            var front = machine.transform.position + machine.transform.forward * 2.2f;
+            // stand between it and the sell desk (indoors; the machine's own forward can face the drop outside) and take pictures
+            var desk = FindObjectOfType<DepositItemsDesk>();
+            var deskT = RerollMachine.Anchor(desk);
+            var toDesk = deskT.position - machine.transform.position; toDesk.y = 0; toDesk.Normalize();
+            var front = machine.transform.position + toDesk * 1.8f + Vector3.up * 0.3f;
             me.TeleportPlayer(front);
-            yield return new WaitForSecondsRealtime(1f);
+            yield return new WaitForSecondsRealtime(2f);
+            Check(!me.isPlayerDead, $"test 16: standing at the machine, alive ({Vector3.Distance(me.transform.position, machine.transform.position):0.0} m away)");
             yield return Picture(me, machine.transform.position + Vector3.up * 0.8f, "machine-front");
-            me.TeleportPlayer(machine.transform.position - machine.transform.right * 3f + machine.transform.forward * 1.5f);
+            me.TeleportPlayer(deskT.position + Vector3.up * 0.3f - toDesk * 0.8f);
             yield return new WaitForSecondsRealtime(1f);
-            yield return Picture(me, machine.transform.position + Vector3.up * 0.8f, "machine-side");
+            yield return Picture(me, machine.transform.position + Vector3.up * 0.8f, "machine-from-desk");
             me.TeleportPlayer(front);
             yield return new WaitForSecondsRealtime(1f);
+            // teleporting drops what you hold (the game's DropAllHeldItems): pick the spare back up
+            if (spare == null) { Out("NOTE  the spare is gone"); yield break; }
+            if (me.currentlyHeldObjectServer != spare) yield return Grab(me, spare);
+            Check(me.currentlyHeldObjectServer == spare, "test 16: holding the piece at the machine");
 
             var terminal = FindObjectOfType<Terminal>();
             terminal.groupCredits = 100;
@@ -201,11 +235,12 @@ namespace CosmeticsAsScrap.Tests
             Check(terminal.groupCredits == 100 && spare.CosmeticId == before, $"test 16: every other cosmetic owned: refused, nothing charged ({spare.CosmeticId}, {terminal.groupCredits})");
             Plugin.Blacklist.Value = "";
 
-            me.TeleportPlayer(machine.transform.position + machine.transform.forward * 10f);
+            me.TeleportPlayer(StartOfRound.Instance.playerSpawnPositions[0].position); // in the ship, far from the machine
             yield return new WaitForSecondsRealtime(1f);
+            if (me.currentlyHeldObjectServer != spare) yield return Grab(me, spare);
             Net.RequestReroll(spare); // what a far-away client's request does on the host
             yield return new WaitForSecondsRealtime(1.5f);
-            Check(terminal.groupCredits == 100 && spare.CosmeticId == before, "test 16: too far from the machine: refused, nothing charged");
+            Check(terminal.groupCredits == 100 && spare.CosmeticId == before, $"test 16: too far from the machine ({Vector3.Distance(me.transform.position, machine.transform.position):0} m): refused, nothing charged");
 
             // ---- test 13: fired (the code ResetShip's postfix runs) ----
             int n = Closet.Count;

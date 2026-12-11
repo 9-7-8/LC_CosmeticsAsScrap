@@ -55,14 +55,15 @@ namespace CosmeticsAsScrap
         public static List<string> SplitList(string csv)
         {
             var parts = (csv ?? "").Split(',').Select(x => x.Trim()).ToList();
-            var known = CosmeticRegistry.cosmeticInstances;
+            // IDs are compared with outer spaces ignored: some have one (seen: " hgg.naruto.mask.tobi").
+            var known = new HashSet<string>((CosmeticRegistry.cosmeticInstances?.Keys ?? Enumerable.Empty<string>()).Select(k => k.Trim()), System.StringComparer.OrdinalIgnoreCase);
             var result = new List<string>();
             for (int i = 0; i < parts.Count; i++)
             {
                 int take = 1;
-                if (known != null)
+                if (known.Count > 0)
                     for (int j = parts.Count; j > i + 1; j--)
-                        if (known.ContainsKey(string.Join(",", parts.Skip(i).Take(j - i)))) { take = j - i; break; }
+                        if (known.Contains(string.Join(",", parts.Skip(i).Take(j - i)))) { take = j - i; break; }
                 string item = string.Join(",", parts.Skip(i).Take(take));
                 i += take - 1;
                 if (item.Length > 0) result.Add(item);
@@ -73,6 +74,7 @@ namespace CosmeticsAsScrap
         /// <summary>Exact ID, or a pattern ending in * that matches a prefix. Case-insensitive.</summary>
         public static bool Matches(string pattern, string id)
         {
+            pattern = pattern.Trim(); id = id.Trim();
             if (pattern.EndsWith("*"))
                 return id.StartsWith(pattern.Substring(0, pattern.Length - 1), System.StringComparison.OrdinalIgnoreCase);
             return string.Equals(pattern, id, System.StringComparison.OrdinalIgnoreCase);
