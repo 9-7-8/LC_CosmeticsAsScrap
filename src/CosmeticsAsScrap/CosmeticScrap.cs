@@ -172,24 +172,54 @@ namespace CosmeticsAsScrap
             }
         }
 
-        // Lazy Cosmetics (9_7_8.LazyCosmetics) registers an empty stand-in until MoreCompany's ApplyCosmetic asks for the
-        // cosmetic; copying the stand-in draws nothing. Ask it to load the real model first, through the same call its
-        // ApplyCosmetic hook makes. Without Lazy Cosmetics this does nothing.
-        private static System.Reflection.MethodInfo lazyEnsure;
+        // Lazy Cosmetics (nine78.lazycosmetics) registers an empty stand-in until MoreCompany's ApplyCosmetic asks for the
+        // cosmetic; copying the stand-in draws nothing. Ask it to load the real model first through its public
+        // Api.EnsureLoaded(string) (Lazy Cosmetics 0.2.1+). Older versions (0.1.0, 0.2.0) have no Api; for those, fall back
+        // to the internal Lazy.EnsureLoaded(string) that their own ApplyCosmetic hook calls. Without Lazy Cosmetics this does nothing.
+        private const string LazyGuid = "nine78.lazycosmetics";
+        private static System.Func<string, bool> lazyEnsure;
         private static bool lazyLooked;
         private static void LazyLoad(string id)
         {
             if (!lazyLooked)
             {
                 lazyLooked = true;
-                lazyEnsure = System.Type.GetType("LazyCosmetics.Lazy, LazyCosmetics")?.GetMethod("EnsureLoaded",
-                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic,
-                    null, new[] { typeof(string) }, null);
-                if (lazyEnsure != null) Plugin.Log.LogInfo("Lazy Cosmetics found; pieces load their cosmetic's model on first show.");
+                lazyEnsure = FindLazyEnsure();
             }
             if (lazyEnsure == null) return;
-            try { lazyEnsure.Invoke(null, new object[] { id }); }
+            try { lazyEnsure(id); }
             catch (System.Exception e) { Plugin.Log.LogWarning($"Lazy Cosmetics couldn't load {id}: {e.GetBaseException().Message}"); }
+        }
+
+        private static System.Func<string, bool> FindLazyEnsure()
+        {
+            if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(LazyGuid, out var info)) return null;
+            try
+            {
+                // the type from the plugin's own assembly, not by name across every assembly
+                var asm = info.Instance != null ? info.Instance.GetType().Assembly : System.Type.GetType("LazyCosmetics.Lazy, LazyCosmetics")?.Assembly;
+                var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public;
+                var m = asm?.GetType("LazyCosmetics.Api")?.GetMethod("EnsureLoaded", flags, null, new[] { typeof(string) }, null);
+                string how = "its public Api";
+                if (m == null)
+                {
+                    m = asm?.GetType("LazyCosmetics.Lazy")?.GetMethod("EnsureLoaded", flags | System.Reflection.BindingFlags.NonPublic,
+                        null, new[] { typeof(string) }, null);
+                    how = "the internal call of older versions; update Lazy Cosmetics to 0.2.1 or newer";
+                }
+                if (m == null || m.ReturnType != typeof(bool))
+                {
+                    Plugin.Log.LogWarning($"Lazy Cosmetics {info.Metadata.Version} is installed but has no EnsureLoaded; pieces may show the present instead of their cosmetic.");
+                    return null;
+                }
+                Plugin.Log.LogInfo($"Lazy Cosmetics {info.Metadata.Version} found ({how}); pieces load their cosmetic's model on first show.");
+                return (System.Func<string, bool>)System.Delegate.CreateDelegate(typeof(System.Func<string, bool>), m);
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning($"Couldn't hook up Lazy Cosmetics ({e.GetBaseException().Message}); pieces may show the present instead of their cosmetic.");
+                return null;
+            }
         }
 
         /// <summary>forceRenderingOff survives the game's own renderer.enabled toggling.</summary>

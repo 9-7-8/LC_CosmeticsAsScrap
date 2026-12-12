@@ -194,7 +194,7 @@ CAS uses Netcode named messages, as MoreCompany does, so no NetcodePatcher step 
 | Item resolves before the closet loads on the host | Host loads the closet at StartOfRound start, before scrap spawns; a piece that still resolves early may roll something owned and becomes a Spare |
 | Tiny moon (scrap count at or below TargetPerMoon) | Rarity is set high so pieces fill much of the table; MinPerMoon still applies |
 | Moon with no free scrap spots | Top-up reuses a used spot; with no spots at all it logs and skips |
-| LazyCosmetics (hers) | If it delays loading cosmetic prefabs, the item may show the present until loaded; test together |
+| LazyCosmetics (ours) | It registers empty stand-ins until a cosmetic is first used. CAS calls its public `LazyCosmetics.Api.EnsureLoaded(id)` (0.2.1+) before drawing a piece, falling back to the internal `Lazy.EnsureLoaded` on 0.1.0/0.2.0 (`CosmeticScrap.cs`, `FindLazyEnsure`) |
 | Suit Tailor (hers) | Its tab in the MoreCompany window should be unaffected; test together |
 | Re-roll with nothing unowned left | Refused, no fee |
 | Two players re-roll at once | Host handles them in order; each pays and checks the balance separately |
@@ -213,7 +213,7 @@ CAS adds, moves, hides and removes **no** suits. It never patches `StartOfRound.
 | suitsTerminal | Can hide the rack and change suits from the terminal. | Auto switches to add-anywhere if the hangers are switched off. If it only moves them out of reach, set AddAnywhereInShip to On. |
 | Mods that save the worn suit (they patch SwitchSuitToThis) | — | Untouched, because CAS stops the press before SwitchSuitToThis runs. |
 
-the laptop's test list includes More Suits, and TooManySuits with two pages.
+The laptop's test list includes More Suits, and TooManySuits with two pages.
 
 ## 10. Conflicts with what the survey found
 

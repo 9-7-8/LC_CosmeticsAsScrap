@@ -16,7 +16,7 @@ namespace CosmeticsAsScrap
     {
         public const string Guid = "9_7_8.CosmeticsAsScrap";
         public const string Name = "Cosmetics As Scrap";
-        public const string Version = "0.1.0";
+        public const string Version = "0.1.1";
 
         /// <summary>Bump when the CAS_ messages change shape.</summary>
         public const byte Protocol = 3;

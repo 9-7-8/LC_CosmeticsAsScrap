@@ -1,2 +1,5 @@
+## 0.1.1
+- Lazy Cosmetics: pieces now load their cosmetic's model through Lazy Cosmetics' public `Api.EnsureLoaded` (0.2.1 and newer); older Lazy Cosmetics versions still work through their internal call, with a log line asking to update. A Lazy Cosmetics that offers neither is now logged instead of failing silently.
+
 ## 0.1.0
 - First draft. Untested.
