@@ -76,6 +76,13 @@ each piece's cosmetic on first show (74-180 ms), then let go of the 6 only looke
 
 ## Not yet known
 - Anything with a second client (8, 12, the re-roll balance on the other terminal, the "added to the closet" tip for others).
+  Automated since 2026-12-13 (Debug only, not run yet): `Tests/LanTest.cs`, flag `--cas-lan`, on both copies of Modpack Builder's
+  LAN harness: `python -I tools/smoketest/lan.py run MP-<profile> <out> --cas-lan --mb-moon=Gordion --mb-lan-nodie`. Host: wears
+  A and B, racks A before the client joins, B after; at the Company re-rolls one piece and leaves one for the client. Client: at
+  join sees A on the host and nothing unowned; after B's add sees B; sees the host's re-roll on its terminal, then re-rolls its own.
+  Lines `CASL FACT/PASS/FAIL/SKIP` in each LogOutput.log (and BepInEx/cas-lan.txt), last `CASL RESULT PASSED|FAILED: ...`.
+  Needs 4+ plain cosmetics (a cosmetic pack). Not covered: the cosmetic on the host's dead body (the LAN host doesn't die),
+  the in-game window and the tip text (by eye).
 - The inventory slot icon shows a present, not the cosmetic.
 - Company R&D offers a piece as research material ("Research this!"); harmless, but worth a decision.
 - The HUD showed 0 lb while holding a piece after the test's scripted grab; the weight formula is right (1 + 4/105). Check by hand.

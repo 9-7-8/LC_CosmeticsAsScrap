@@ -96,6 +96,7 @@ namespace CosmeticsAsScrap
             Log.LogInfo($"{Name} {Version} loaded");
 #if DEBUG
             Tests.SelfTest.StartIfAsked(); // test code: Debug builds only
+            Tests.LanTest.StartIfAsked();  // two-client test (--cas-lan): Debug builds only
 #endif
         }
     }

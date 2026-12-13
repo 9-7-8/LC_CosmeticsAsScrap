@@ -40,6 +40,8 @@ Design assumptions to confirm while you're in there:
 If swapping the Gift's script for `CosmeticScrap` throws Netcode errors on spawn, add NetcodePatcher to the build; CAS defines no RPCs, so it shouldn't need it.
 
 ## 3. Test (cheapest first, solo host, then with a second client)
+
+Two-client parts of 8 and 12 and the re-roll balance on the other terminal are automated in a Debug build: `--cas-lan` (see TEST-NOTES.md).
 Use `UnlockEverything=false` and `TargetPerMoon=4` on a test profile so pieces are easy to find.
 
 1. **Loads:** log shows "Registered Cosmetic (copied from ...)" at the main menu, and "New closet for LCSaveFile1 with 0 starter cosmetics" on a new save.
