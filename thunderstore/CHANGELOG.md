@@ -1,3 +1,6 @@
+## 0.1.3
+- Same as 0.1.2 (icon added); released again so the GitHub tag points at the code the zip is built from.
+
 ## 0.1.2
 - Icon added.
 
