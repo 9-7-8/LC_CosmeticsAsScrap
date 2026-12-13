@@ -7,7 +7,7 @@
     <RootNamespace>CosmeticsAsScrap</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <!-- no debug file: it would put the build PC's folder path inside the DLL -->
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
