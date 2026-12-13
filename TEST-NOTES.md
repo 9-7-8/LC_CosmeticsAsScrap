@@ -68,6 +68,12 @@ SuitSaver, More Suits, TooManySuits, TrinMore Suits and six cosmetic packs (37 m
 | 16 Re-roll machine | Pass: stands on the floor, nothing clips, prompt, $10 charged (100 -> 90 -> 80), never the old one or an owned one, refused under 10 credits, refused when nothing is left, refused from 32 m |
 | 17 Her mods | Lazy Cosmetics: pass (fixed). Suit Tailor loaded without errors; its tab not looked at |
 
+## 0.1.1 re-test (2026-12-12)
+Debug build, solo, light profile (Core essentials, Blame Finder, Lazy Cosmetics 0.2.1, two cosmetic packs: TooManyHats and
+Atomic's Cosmetics), `--cas-selftest --mb-moons=Experimentation,Gordion --mb-stay=60`: **45 passed, 0 failed**, no errors from
+Cosmetics As Scrap or Lazy Cosmetics. The log says "Lazy Cosmetics 0.2.1 found (its public Api)", and Lazy Cosmetics loaded
+each piece's cosmetic on first show (74-180 ms), then let go of the 6 only looked at. Lines: `test-logs/2026-12-12-0.1.1/`.
+
 ## Not yet known
 - Anything with a second client (8, 12, the re-roll balance on the other terminal, the "added to the closet" tip for others).
 - The inventory slot icon shows a present, not the cosmetic.
