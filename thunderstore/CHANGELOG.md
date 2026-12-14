@@ -1,3 +1,6 @@
+## 0.1.4
+- Guests: Cosmetic pieces are now normal objects in a guest's game. Before, a guest's copies stayed hidden from anything that searches the world for items (other mods' scanners, sell-all and loot counters, and Cosmetics As Scrap's own catch-up when joining), so those could miss rolled pieces on guests.
+
 ## 0.1.3
 - Same as 0.1.2 (icon added); released again so the GitHub tag points at the code the zip is built from.
 

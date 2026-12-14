@@ -29,7 +29,7 @@ ilspy = os.path.join(os.path.expanduser("~"), ".dotnet", "tools", "ilspycmd")
 code = subprocess.run([ilspy, dll], capture_output=True, text=True, encoding="utf-8")
 assert code.returncode == 0 and "class Plugin" in code.stdout, "ilspycmd could not decompile the DLL: " + code.stderr[-300:]
 assert f'Version = "{version}"' in code.stdout, "the DLL is not version " + version
-found = sorted(set(re.findall(r"SelfTest|StartIfAsked|CosmeticsAsScrap\.Tests", code.stdout)))
+found = sorted(set(re.findall(r"SelfTest|LanTest|CASL|StartIfAsked|CosmeticsAsScrap\.Tests", code.stdout)))
 assert not found, "the release DLL has test code in it: " + ", ".join(found)
 print("no test code in the release DLL")
 
