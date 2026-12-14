@@ -59,7 +59,8 @@ namespace CosmeticsAsScrap
             if (IsHost) return;
             Send(NetworkManager.ServerClientId, Hello, w => w.WriteValueSafe(Plugin.Protocol));
             // Pieces that spawned here before our handlers existed (scene sync on join) ask now.
-            foreach (var a in UnityEngine.Object.FindObjectsOfType<CosmeticScrap>())
+            // (Netcode's spawned list, not FindObjectsOfType: that one skipped guests' pieces while they kept the prefab's HideAndDontSave)
+            foreach (var a in NetworkManager.Singleton.SpawnManager.SpawnedObjectsList.Select(o => o != null ? o.GetComponent<CosmeticScrap>() : null).Where(c => c != null).ToList())
                 if (!a.Resolved && a.IsSpawned) Send(NetworkManager.ServerClientId, ItemIdRequest, w => w.WriteValueSafe(a.NetworkObjectId));
         }
 

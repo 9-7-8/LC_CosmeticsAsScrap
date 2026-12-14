@@ -86,3 +86,8 @@ each piece's cosmetic on first show (74-180 ms), then let go of the 6 only looke
 - The inventory slot icon shows a present, not the cosmetic.
 - Company R&D offers a piece as research material ("Research this!"); harmless, but worth a decision.
 - The HUD showed 0 lb while holding a piece after the test's scripted grab; the weight formula is right (1 + 4/105). Check by hand.
+
+## Guests: pieces kept the prefab's HideAndDontSave (fixed on main 2026-12-13, not released yet)
+The LAN run showed a guest's spawned pieces with HideFlags.HideAndDontSave (the LethalLib clone's flag, kept by Netcode's
+instantiation), so FindObjectsOfType (other mods, and our late-join id request) skipped them. `CosmeticScrap.OnNetworkSpawn` now
+clears the flags on every spawned copy; `Net` asks ids from Netcode's spawned list. `--cas-lan` checks hide flags on both sides.

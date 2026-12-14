@@ -28,6 +28,24 @@ namespace CosmeticsAsScrap
         private readonly List<Renderer> baseRenderers = new List<Renderer>();
         private ScanNodeProperties scanNode;
 
+        /// <summary>The prefab is a LethalLib clone (PrefabUtils.ClonePrefab), which marks it HideAndDontSave. Netcode instantiates a
+        /// guest's copies straight from that prefab and the flag stays on them (2026-12-13 LAN run: on the guest both pieces had
+        /// HideAndDontSave, and FindObjectsOfType found none). Such objects are skipped by FindObjectsOfType, so other mods
+        /// (scanners, sell-all, Ship Inventory, loot counters) and our own late-join id request missed pieces on guests. Every
+        /// spawned copy, on every side, is made a normal scene object again; the prefab itself is never spawned, so it keeps its flags.</summary>
+        public override void OnNetworkSpawn()
+        {
+            base.OnNetworkSpawn();
+            ClearHideFlags(gameObject);
+        }
+
+        internal static void ClearHideFlags(GameObject go)
+        {
+            if (go == null) return;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true))
+                if (t.gameObject.hideFlags != HideFlags.None) t.gameObject.hideFlags = HideFlags.None;
+        }
+
         public override void Start()
         {
             base.Start();

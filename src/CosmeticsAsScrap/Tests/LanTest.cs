@@ -177,6 +177,19 @@ namespace CosmeticsAsScrap.Tests
             return machine.transform.position + toDesk * 1.8f + Vector3.up * 0.3f;
         }
 
+        /// <summary>Spawned pieces are normal scene objects on this side: no hide flags (a guest's copies kept the LethalLib prefab's
+        /// HideAndDontSave before the CosmeticScrap.OnNetworkSpawn fix), and FindObjectsOfType, which other mods use, finds them all.</summary>
+        void HideFlagsChecks(string side)
+        {
+            var pieces = SpawnedPieces();
+            if (pieces.Count == 0) { Skip($"hide flags ({side}): no spawned pieces to look at"); return; }
+            var flagged = pieces.Where(c => c.GetComponentsInChildren<Transform>(true).Any(t => t.gameObject.hideFlags != HideFlags.None)).ToList();
+            Check(flagged.Count == 0, $"hide flags ({side}): every spawned piece is a normal scene object",
+                flagged.Count == 0 ? $"{pieces.Count} pieces, all HideFlags.None" : string.Join(", ", flagged.Select(c => $"object {c.NetworkObjectId} {c.gameObject.hideFlags}")));
+            int found = FindObjectsOfType<CosmeticScrap>().Count(c => c.IsSpawned);
+            Check(found == pieces.Count, $"hide flags ({side}): FindObjectsOfType finds every spawned piece (other mods look this way)", $"{found} of {pieces.Count}");
+        }
+
         /// <summary>Every piece in Netcode's spawned list (where the mod's own Net.Find looks), on any side.</summary>
         static List<CosmeticScrap> SpawnedPieces() => NetworkManager.Singleton.SpawnManager.SpawnedObjectsList
             .Select(o => o != null ? o.GetComponent<CosmeticScrap>() : null).Where(c => c != null).ToList();
@@ -255,6 +268,7 @@ namespace CosmeticsAsScrap.Tests
             var theirs = SpawnPiece(front + Vector3.up * 0.2f, parent, false);
             for (float t = 0; t < 5 && !theirs.Resolved; t += 0.25f) yield return new WaitForSecondsRealtime(0.25f);
             Fact($"left a piece for the client at the machine: {theirs.CosmeticId} (object {theirs.NetworkObjectId}) at {theirs.transform.position}, {Vector3.Distance(theirs.transform.position, RerollMachine.Current.transform.position):0.0} m from the machine");
+            HideFlagsChecks("host");
             string theirsBefore = theirs.CosmeticId;
             int c1 = Credits;
             for (float t = 0; t < 45 && Credits == c1; t += 1f) yield return new WaitForSecondsRealtime(1f);
@@ -333,6 +347,7 @@ namespace CosmeticsAsScrap.Tests
             if (spawnedCosmetics.Count > 0)
                 Check(spawnedCosmetics.All(g => g is CosmeticScrap), "every spawned piece is a CosmeticScrap on this client too (guests can use pieces)",
                     string.Join(", ", spawnedCosmetics.Select(g => g.GetType().Name).Distinct()));
+            HideFlagsChecks("client");
             if (piece == null) { Check(false, "re-roll (client): found the piece the host left at the machine"); yield return BackToShip(sor, me); yield break; }
             Fact($"re-roll (client): using object {piece.NetworkObjectId} {piece.CosmeticId}, {Vector3.Distance(piece.transform.position, machinePos):0.0} m from the machine");
             me.TeleportPlayer(MachineFront());
