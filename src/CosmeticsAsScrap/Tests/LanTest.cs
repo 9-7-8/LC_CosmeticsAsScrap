@@ -177,6 +177,10 @@ namespace CosmeticsAsScrap.Tests
             return machine.transform.position + toDesk * 1.8f + Vector3.up * 0.3f;
         }
 
+        /// <summary>Every piece in Netcode's spawned list (where the mod's own Net.Find looks), on any side.</summary>
+        static List<CosmeticScrap> SpawnedPieces() => NetworkManager.Singleton.SpawnManager.SpawnedObjectsList
+            .Select(o => o != null ? o.GetComponent<CosmeticScrap>() : null).Where(c => c != null).ToList();
+
         static InteractTrigger MachineTrigger() => (InteractTrigger)AccessTools.Field(typeof(RerollMachine), "trigger").GetValue(RerollMachine.Current);
 
         /// <summary>Back into the ship before the harness pulls the lever (a player left at the Company dies when the ship leaves).</summary>
@@ -305,20 +309,30 @@ namespace CosmeticsAsScrap.Tests
             // this client's own re-roll, on the piece the host left at the machine
             for (float t = 0; t < 15 && RerollMachine.Current == null; t += 1f) yield return new WaitForSecondsRealtime(1f);
             if (RerollMachine.Current == null) { Check(false, "re-roll (client): the machine stands at the Company on this side"); yield break; }
-            // 2026-12-13 laptop run: the lookup (resolved, not held, within 5 m of the machine) found nothing, so this client never
-            // pressed the machine and its re-roll was never sent. Now: the nearest such piece within 8 m, else the newest loose resolved
-            // piece outside the ship (the host's is the last one spawned); every piece this client sees is listed as a FACT either way.
+            // 2026-12-13 laptop runs: FindObjectsOfType<CosmeticScrap>() found nothing on this client (the list was empty), though this
+            // client had just seen the host pick up a "Cosmetic" piece. The mod itself finds pieces by NetworkObjectId in Netcode's
+            // spawned list (Net.Find), so the test now looks there too, and says what each spawned "Cosmetic" object really is:
+            // a copy without CosmeticScrap would mean guests can't use pieces at all (a sync bug); copies that only
+            // FindObjectsOfType misses mean the old lookup was the problem.
             CosmeticScrap piece = null;
             var machinePos = RerollMachine.Current.transform.position;
             for (float t = 0; t < 20 && piece == null; t += 1f)
             {
-                var loose = FindObjectsOfType<CosmeticScrap>().Where(c => c != null && c.IsSpawned && c.Resolved && !c.isHeld && !c.isInShipRoom).ToList();
+                var loose = SpawnedPieces().Where(c => c.Resolved && !c.isHeld && !c.isInShipRoom).ToList();
                 piece = loose.Where(c => Vector3.Distance(c.transform.position, machinePos) < 8f).OrderBy(c => Vector3.Distance(c.transform.position, machinePos)).FirstOrDefault()
                     ?? (t >= 6f ? loose.OrderByDescending(c => c.NetworkObjectId).FirstOrDefault() : null);
                 if (piece == null) yield return new WaitForSecondsRealtime(1f);
             }
-            Fact("pieces this client sees: " + string.Join(" | ", FindObjectsOfType<CosmeticScrap>().Select(c =>
-                $"object {c.NetworkObjectId} {c.CosmeticId ?? "unresolved"} held {c.isHeld} in ship {c.isInShipRoom} {Vector3.Distance(c.transform.position, machinePos):0.0} m from the machine at {c.transform.position}")));
+            var spawnedCosmetics = NetworkManager.Singleton.SpawnManager.SpawnedObjectsList
+                .Select(o => o != null ? o.GetComponent<GrabbableObject>() : null)
+                .Where(g => g != null && g.itemProperties != null && g.itemProperties.itemName == CosmeticItem.Item.itemName).ToList();
+            int found = FindObjectsOfType<CosmeticScrap>().Length;
+            Fact($"spawned \"{CosmeticItem.Item.itemName}\" objects on this client: {spawnedCosmetics.Count}; with CosmeticScrap {spawnedCosmetics.Count(g => g is CosmeticScrap)}; FindObjectsOfType<CosmeticScrap> finds {found}");
+            Fact("pieces this client sees: " + string.Join(" | ", spawnedCosmetics.Select(g =>
+                $"object {g.NetworkObjectId} {g.GetType().Name} {(g is CosmeticScrap c ? c.CosmeticId ?? "unresolved" : "-")} held {g.isHeld} in ship {g.isInShipRoom} active {g.gameObject.activeInHierarchy} hideFlags {g.gameObject.hideFlags} {Vector3.Distance(g.transform.position, machinePos):0.0} m from the machine")));
+            if (spawnedCosmetics.Count > 0)
+                Check(spawnedCosmetics.All(g => g is CosmeticScrap), "every spawned piece is a CosmeticScrap on this client too (guests can use pieces)",
+                    string.Join(", ", spawnedCosmetics.Select(g => g.GetType().Name).Distinct()));
             if (piece == null) { Check(false, "re-roll (client): found the piece the host left at the machine"); yield return BackToShip(sor, me); yield break; }
             Fact($"re-roll (client): using object {piece.NetworkObjectId} {piece.CosmeticId}, {Vector3.Distance(piece.transform.position, machinePos):0.0} m from the machine");
             me.TeleportPlayer(MachineFront());
