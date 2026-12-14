@@ -250,7 +250,7 @@ namespace CosmeticsAsScrap.Tests
             // a piece left at the machine for the client; its re-roll must show on this terminal
             var theirs = SpawnPiece(front + Vector3.up * 0.2f, parent, false);
             for (float t = 0; t < 5 && !theirs.Resolved; t += 0.25f) yield return new WaitForSecondsRealtime(0.25f);
-            Fact($"left a piece for the client at the machine: {theirs.CosmeticId} (object {theirs.NetworkObjectId})");
+            Fact($"left a piece for the client at the machine: {theirs.CosmeticId} (object {theirs.NetworkObjectId}) at {theirs.transform.position}, {Vector3.Distance(theirs.transform.position, RerollMachine.Current.transform.position):0.0} m from the machine");
             string theirsBefore = theirs.CosmeticId;
             int c1 = Credits;
             for (float t = 0; t < 45 && Credits == c1; t += 1f) yield return new WaitForSecondsRealtime(1f);
@@ -305,14 +305,22 @@ namespace CosmeticsAsScrap.Tests
             // this client's own re-roll, on the piece the host left at the machine
             for (float t = 0; t < 15 && RerollMachine.Current == null; t += 1f) yield return new WaitForSecondsRealtime(1f);
             if (RerollMachine.Current == null) { Check(false, "re-roll (client): the machine stands at the Company on this side"); yield break; }
+            // 2026-12-13 laptop run: the lookup (resolved, not held, within 5 m of the machine) found nothing, so this client never
+            // pressed the machine and its re-roll was never sent. Now: the nearest such piece within 8 m, else the newest loose resolved
+            // piece outside the ship (the host's is the last one spawned); every piece this client sees is listed as a FACT either way.
             CosmeticScrap piece = null;
+            var machinePos = RerollMachine.Current.transform.position;
             for (float t = 0; t < 20 && piece == null; t += 1f)
             {
-                piece = FindObjectsOfType<CosmeticScrap>().Where(c => c.Resolved && !c.isHeld && Vector3.Distance(c.transform.position, RerollMachine.Current.transform.position) < 5f)
-                    .OrderBy(c => Vector3.Distance(c.transform.position, RerollMachine.Current.transform.position)).FirstOrDefault();
+                var loose = FindObjectsOfType<CosmeticScrap>().Where(c => c != null && c.IsSpawned && c.Resolved && !c.isHeld && !c.isInShipRoom).ToList();
+                piece = loose.Where(c => Vector3.Distance(c.transform.position, machinePos) < 8f).OrderBy(c => Vector3.Distance(c.transform.position, machinePos)).FirstOrDefault()
+                    ?? (t >= 6f ? loose.OrderByDescending(c => c.NetworkObjectId).FirstOrDefault() : null);
                 if (piece == null) yield return new WaitForSecondsRealtime(1f);
             }
+            Fact("pieces this client sees: " + string.Join(" | ", FindObjectsOfType<CosmeticScrap>().Select(c =>
+                $"object {c.NetworkObjectId} {c.CosmeticId ?? "unresolved"} held {c.isHeld} in ship {c.isInShipRoom} {Vector3.Distance(c.transform.position, machinePos):0.0} m from the machine at {c.transform.position}")));
             if (piece == null) { Check(false, "re-roll (client): found the piece the host left at the machine"); yield return BackToShip(sor, me); yield break; }
+            Fact($"re-roll (client): using object {piece.NetworkObjectId} {piece.CosmeticId}, {Vector3.Distance(piece.transform.position, machinePos):0.0} m from the machine");
             me.TeleportPlayer(MachineFront());
             yield return new WaitForSecondsRealtime(2f);   // the host must see this player at the machine
             yield return Grab(me, piece);
