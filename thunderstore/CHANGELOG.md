@@ -1,3 +1,7 @@
+## 0.1.6 (not released; code only, not run in the game yet)
+- The re-roll machine at the Company no longer stands in front of the sell counter. It now stands beside the counter, `MachineGap` metres (1.5 by default) past its end, and none of the spots it tries are in front of the counter. The old `MachineOffset` setting is no longer used.
+- With Company R&D 0.19.11 or newer, the machine can be moved with B like Company R&D's benches. The host keeps the new spot and every player sees the machine there, on later visits too.
+
 ## 0.1.5 (not released; code only, not run in the game yet)
 - With CullFactory, pieces show their cosmetic instead of the present. The present was hidden with the same renderer switch CullFactory uses to cull items, so CullFactory turned it back on whenever it showed or refreshed the piece, and the present covered the small cosmetic. The present is now hidden by taking its mesh away on that piece (put back if the cosmetic can't be drawn), and CullFactory is told when a piece's cosmetic is drawn, so it culls the piece by the cosmetic too.
 - The log now says when a piece shows the present because its cosmetic isn't known on that game or its model has no size.

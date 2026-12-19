@@ -64,7 +64,7 @@ Use `UnlockEverything=false` and `TargetPerMoon=4` on a test profile so pieces a
     - A suit saver, if the pack has one: adding a piece doesn't change the saved suit.
     - SuitLocker or suitsTerminal, if the pack has them: with `AddAnywhereInShip=Auto`, left click in the ship adds when no hanger can be pressed.
 16. **Re-roll machine:**
-    - At the Company, a purple box stands beside the sell desk without clipping. Adjust `MachineOffset` if it clips, and note the value.
+    - At the Company, a purple box stands beside the sell desk without clipping. Adjust `MachineGap` if it clips, and note the value.
     - Hold a piece: "Re-roll cosmetic ($10) : [E]". Press E: the piece shows a new cosmetic, the crew balance drops by 10 on both players' terminals.
     - The new cosmetic is never the old one and never one in the closet (check the log line).
     - With under 10 credits: refused, nothing charged. With every other cosmetic owned (blacklist all but two, own one): refused, nothing charged.

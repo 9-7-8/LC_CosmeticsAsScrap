@@ -12,11 +12,12 @@ namespace CosmeticsAsScrap
     [BepInPlugin(Guid, Name, Version)]
     [BepInDependency("me.swipez.melonloader.morecompany", BepInDependency.DependencyFlags.HardDependency)] // verified in MoreCompany source (1.14.0)
     [BepInDependency("evaisa.lethallib", BepInDependency.DependencyFlags.HardDependency)]                 // verified in LethalLib source
+    [BepInDependency(CompanyRnDMove.Guid, BepInDependency.DependencyFlags.SoftDependency)]                // 0.1.6: move the machine with B
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "9_7_8.CosmeticsAsScrap";
         public const string Name = "Cosmetics As Scrap";
-        public const string Version = "0.1.5";
+        public const string Version = "0.1.6";
 
         /// <summary>Bump when the CAS_ messages change shape.</summary>
         public const byte Protocol = 3;
@@ -43,7 +44,7 @@ namespace CosmeticsAsScrap
         // Re-roll machine (host, except the placement, which every player should match)
         internal static ConfigEntry<bool> EnableReroll;
         internal static ConfigEntry<int> RerollFee;
-        internal static ConfigEntry<string> MachineOffset;
+        internal static ConfigEntry<float> MachineGap;
         internal static ConfigEntry<float> MachineReach;
         // Client
         internal static ConfigEntry<bool> ShowCosmeticOnItem;
@@ -81,8 +82,10 @@ namespace CosmeticsAsScrap
             EnableReroll = Config.Bind("Reroll", "EnableReroll", true,
                 "Put a re-roll machine at the Company. Put a Cosmetic piece in, pay the fee, and it becomes a cosmetic that isn't the one you put in and isn't in the closet.");
             RerollFee = Config.Bind("Reroll", "RerollFee", 10, "Credits taken from the crew's balance for each re-roll.");
-            MachineOffset = Config.Bind("Reroll", "MachineOffset", "2.5, 0, 0",
-                "Where the machine stands, in metres from the Company sell desk (right, up, forward). Every player should use the same value.");
+            // 0.1.6: replaces MachineOffset (offsets in the counter's own axes put the machine right in front of the counter)
+            MachineGap = Config.Bind("Reroll", "MachineGap", 1.5f, new ConfigDescription(
+                "How far past the end of the Company sell counter the re-roll machine stands, in metres, beside the counter on the players' side. It never stands in front of the counter. With Company R&D 0.19.11 or newer, move it with B instead (the host keeps that spot for everyone). Every player should use the same value.",
+                new AcceptableValueRange<float>(0.5f, 10f)));
             MachineReach = Config.Bind("Reroll", "MachineReach", 3f, "How close (metres) a player must stand to the machine for the host to accept a re-roll.");
 
             ShowCosmeticOnItem = Config.Bind("Client", "ShowCosmeticOnItem", true,

@@ -176,6 +176,13 @@ namespace CosmeticsAsScrap.Tests
             Check(parts > 5, $"test 16: the machine uses the Gachapon model ({parts} parts)");
             bool floorUnder = Physics.Raycast(machine.transform.position + Vector3.up * 0.5f, Vector3.down, out var fl, 1.5f, StartOfRound.Instance.collidersAndRoomMaskAndDefault, QueryTriggerInteraction.Ignore);
             Check(floorUnder, "test 16: the machine stands on a floor" + (floorUnder ? $" ({fl.collider.name})" : " (nothing under it)"));
+            if (dk != null)
+            {
+                // 0.1.6 (the owner, 2026-12-18: "the gachapon is right in front of the sell counter")
+                RerollMachine.Counter(dk, RerollMachine.Anchor(dk), out var cc, out var al, out var fr, out float hl, out float hd);
+                Check(!RerollMachine.InFrontOfCounter(machine.transform.position, cc, al, fr, hl, hd),
+                    $"test 16: the machine isn't in front of the sell counter (machine {machine.transform.position}, counter {cc}, {hl * 2f:0.0} m long, players' side {fr})");
+            }
             var col = machine.GetComponentInChildren<BoxCollider>();
             if (col != null)
             {

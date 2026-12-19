@@ -30,7 +30,7 @@ namespace CosmeticsAsScrap
                 nextCheck = Time.unscaledTime + 1f;
                 if (!Plugin.EnableReroll.Value || Current != null) return;
                 var desk = FindObjectOfType<DepositItemsDesk>(); // GUESS (v81 name): only exists in the Company scene
-                if (desk != null) Build(Anchor(desk));
+                if (desk != null) Build(desk);
             }
         }
 
@@ -50,13 +50,14 @@ namespace CosmeticsAsScrap
             go.AddComponent<Watcher>();
         }
 
-        private static void Build(Transform desk)
+        private static void Build(DepositItemsDesk deskScript)
         {
+            var desk = Anchor(deskScript);
             var root = new GameObject("CAS_RerollMachine");
             // Built in the desk's scene, so it goes away when the Company scene unloads.
             root.transform.SetParent(desk.parent, true);
-            root.transform.rotation = desk.rotation;
-            root.transform.position = FindSpot(desk);
+            root.transform.rotation = Quaternion.Euler(0f, desk.eulerAngles.y, 0f); // the facing it has always had
+            root.transform.position = FindSpot(deskScript, desk);
 
             var paint = CosmeticItem.Prefab != null ? CosmeticItem.Prefab.GetComponentInChildren<MeshRenderer>(true) : null;
             if (!MachineModel.Place(root.transform, paint != null ? paint.sharedMaterial : null))
@@ -82,35 +83,93 @@ namespace CosmeticsAsScrap
             machine.trigger = CreateTrigger(triggerGo);
             machine.trigger.onInteract.AddListener(machine.OnInteract);
             Current = machine;
-            Plugin.Log.LogInfo($"Re-roll machine placed at the Company, {Vector3.Distance(root.transform.position, desk.position):0.0} m from the sell desk.");
+            Plugin.Log.LogInfo($"Re-roll machine placed at the Company at {root.transform.position}, {Vector3.Distance(root.transform.position, desk.position):0.0} m from the sell desk.");
+            CompanyRnDMove.Register(root); // Company R&D 0.19.11 or newer: B moves it, and the spot is kept for everyone
         }
 
         /// <summary>
-        /// Where the machine stands: the configured offset from the desk if there's floor under it and room for the
-        /// machine, otherwise the first of a few spots around the desk that has both. The desk's own axes differ
-        /// between game versions and modded Company moons, so the offset alone can land outside the building.
+        /// Where the machine stands (0.1.6). Until 0.1.5 it was MachineOffset (2.5, 0, 0) in the counter trigger's own axes,
+        /// then (-2.5, 0, 0) and so on. On v81's Gordion the trigger's +x points away from the players, into the building,
+        /// so the default spot was always blocked and the first fallback put the machine right in front of the counter
+        /// (the owner, 2026-12-18: "the cosmetics as scrap gachapon is right in front of the sell counter"). Now the counter's
+        /// own shape decides: its long side, and which face is the players' (the one towards the ship). The machine goes
+        /// beside the counter, MachineGap metres past its end, against the counter's wall, and no spot it tries is in the
+        /// strip in front of the counter (the counter's length plus 1 m each side, out to 4 m from it).
         /// </summary>
-        private static Vector3 FindSpot(Transform desk)
+        private static Vector3 FindSpot(DepositItemsDesk deskScript, Transform desk)
         {
-            var wanted = ParseVector(Plugin.MachineOffset.Value, new Vector3(2.5f, 0f, 0f));
-            var tries = new List<Vector3> { wanted };
-            foreach (float d in new[] { 2.5f, 3.5f, 1.8f })
-                foreach (var dir in new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back })
-                    tries.Add(dir * d);
-            int mask = StartOfRound.Instance != null ? StartOfRound.Instance.collidersAndRoomMaskAndDefault : ~0;
-            float deskY = desk.position.y;
+            var sor = StartOfRound.Instance;
+            int mask = sor != null ? sor.collidersAndRoomMaskAndDefault : ~0;
+            Counter(deskScript, desk, out var c, out var along, out var front, out float halfLen, out float halfDepth);
+            var ship = sor != null && sor.elevatorTransform != null ? sor.elevatorTransform.position : c + front;
+            // the floor players stand on in front of the counter
+            float floorY = c.y - 1.5f;
+            var ahead = c + front * (halfDepth + 1f);
+            if (Physics.Raycast(new Vector3(ahead.x, c.y + 0.5f, ahead.z), Vector3.down, out var f, 6f, mask, QueryTriggerInteraction.Ignore)) floorY = f.point.y;
+
+            float gap = Mathf.Clamp(Plugin.MachineGap.Value, 0.5f, 10f);
+            var tries = new List<(float side, float sideways, float outward)>();
+            foreach (float more in new[] { 0f, 1f, 2f, 3.5f, 5f })
+                foreach (float side in new[] { 1f, -1f })
+                    foreach (float outward in new[] { 0.7f, 1.5f, 2.5f })
+                        tries.Add((side, halfLen + gap + 0.5f + more, outward)); // 0.5: the machine's own half width
+            Plugin.Log.LogInfo($"Re-roll machine: the counter is at {c}, {halfLen * 2f:0.0} m long, its players' side faces {front} (towards the ship at {ship}); floor in front at y {floorY:0.00}; machine at least {gap:0.0} m past the counter's end.");
             for (int i = 0; i < tries.Count; i++)
             {
-                var p = desk.position + desk.rotation * tries[i]; // not TransformPoint: the trigger may be scaled
-                if (!Physics.Raycast(new Vector3(p.x, deskY + 1.5f, p.z), Vector3.down, out var floor, 5f, mask, QueryTriggerInteraction.Ignore)) continue;
+                var t = tries[i];
+                var p = c + along * (t.side * t.sideways) + front * (halfDepth + t.outward);
+                if (InFrontOfCounter(p, c, along, front, halfLen, halfDepth)) continue; // never, by the numbers above; kept as the rule
+                if (!Physics.Raycast(new Vector3(p.x, Mathf.Max(c.y, floorY + 1.5f), p.z), Vector3.down, out var floor, 5f, mask, QueryTriggerInteraction.Ignore)) continue;
+                if (Mathf.Abs(floor.point.y - floorY) > 0.4f) continue; // not the players' floor (a step, the counter's back room, a ledge)
                 var centre = floor.point + Vector3.up * 0.95f;
-                bool blocked = Physics.CheckBox(centre, new Vector3(0.4f, 0.75f, 0.4f), desk.rotation, mask, QueryTriggerInteraction.Ignore);
-                if (blocked) continue;
-                if (i > 0) Plugin.Log.LogInfo($"Re-roll machine: no room at MachineOffset {wanted}; using {tries[i]} from the desk instead.");
+                if (Physics.CheckBox(centre, new Vector3(0.4f, 0.75f, 0.4f), Quaternion.LookRotation(front), mask, QueryTriggerInteraction.Ignore)) continue;
+                Plugin.Log.LogInfo($"Re-roll machine: beside the counter, {t.sideways - halfLen - 0.5f:0.0} m past its {(t.side > 0 ? "one" : "other")} end, {t.outward:0.0} m out from it (try {i + 1} of {tries.Count}).");
                 return floor.point;
             }
-            Plugin.Log.LogWarning("Re-roll machine: found no floor with room beside the desk; standing it at MachineOffset anyway.");
-            return desk.position + desk.rotation * wanted;
+            var last = c + along * (halfLen + gap + 0.5f) + front * (halfDepth + 0.7f);
+            Plugin.Log.LogWarning($"Re-roll machine: found no clear floor beside the counter; standing it at {last} anyway (still off the counter's front). Move it with B if Company R&D is installed.");
+            return new Vector3(last.x, floorY, last.z);
+        }
+
+        /// <summary>The counter where items are put down: its middle, its long side (along), the way its players' face points
+        /// (front, towards the ship), and its half length and half depth, all flat.</summary>
+        internal static void Counter(DepositItemsDesk deskScript, Transform desk, out Vector3 centre, out Vector3 along, out Vector3 front, out float halfLen, out float halfDepth)
+        {
+            var col = deskScript.triggerCollider != null ? deskScript.triggerCollider : desk.GetComponent<Collider>();
+            var tr = col != null ? col.transform : desk;
+            centre = col != null ? col.bounds.center : desk.position;
+            Vector3 a = Flat(tr.right), b = Flat(tr.forward);
+            float la = 0.7f, lb = 0.7f; // a counter about 1.4 m square if its shape can't be read
+            if (col is BoxCollider box)
+            {
+                la = Mathf.Abs(box.size.x * tr.lossyScale.x) / 2f;
+                lb = Mathf.Abs(box.size.z * tr.lossyScale.z) / 2f;
+                centre = box.transform.TransformPoint(box.center);
+            }
+            else if (col != null)
+            {
+                a = Vector3.right; b = Vector3.forward;
+                la = col.bounds.extents.x; lb = col.bounds.extents.z;
+            }
+            if (la >= lb) { along = a; halfLen = la; front = b; halfDepth = lb; }
+            else { along = b; halfLen = lb; front = a; halfDepth = la; }
+            var sor = StartOfRound.Instance;
+            var toward = sor != null && sor.elevatorTransform != null ? sor.elevatorTransform.position - centre : front;
+            if (Vector3.Dot(Flat(toward), front) < 0f) front = -front;
+        }
+
+        /// <summary>The strip players use to sell: in front of the counter, its length plus 1 m each side, out to 4 m.</summary>
+        internal static bool InFrontOfCounter(Vector3 p, Vector3 c, Vector3 along, Vector3 front, float halfLen, float halfDepth)
+        {
+            var d = p - c;
+            float s = Mathf.Abs(Vector3.Dot(d, along)), o = Vector3.Dot(d, front);
+            return s < halfLen + 1f + 0.5f && o > -halfDepth && o < halfDepth + 4f; // 0.5: the machine's own half width
+        }
+
+        private static Vector3 Flat(Vector3 v)
+        {
+            v.y = 0f;
+            return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward;
         }
 
         private static InteractTrigger CreateTrigger(GameObject go)
@@ -171,18 +230,5 @@ namespace CosmeticsAsScrap
         public static bool InReach(PlayerControllerB p) =>
             Current != null && p != null &&
             Vector3.Distance(p.transform.position, Current.transform.position) <= Mathf.Max(1f, Plugin.MachineReach.Value);
-
-        private static Vector3 ParseVector(string s, Vector3 fallback)
-        {
-            var parts = (s ?? "").Split(',');
-            if (parts.Length != 3) return fallback;
-            var ci = System.Globalization.CultureInfo.InvariantCulture;
-            var ns = System.Globalization.NumberStyles.Float;
-            if (float.TryParse(parts[0].Trim(), ns, ci, out float x) &&
-                float.TryParse(parts[1].Trim(), ns, ci, out float y) &&
-                float.TryParse(parts[2].Trim(), ns, ci, out float z))
-                return new Vector3(x, y, z);
-            return fallback;
-        }
     }
 }

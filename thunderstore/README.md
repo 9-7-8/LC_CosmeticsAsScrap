@@ -6,7 +6,7 @@ Your MoreCompany cosmetics have to be found before you can wear them in a game.
 - Expect one or two on every moon. Their value depends on how often they spawn, not on which cosmetic they are.
 - Bring one back to the ship, look at the suit rack while holding it and press **E** to add it to the closet. That's permanent for that save.
 - In game, MoreCompany's cosmetics window lists only what's in the closet. The main-menu window still shows everything, and anything you equipped there appears on you as soon as it's closeted.
-- At the Company, a re-roll machine takes a piece and a small fee and turns it into a cosmetic you don't have yet.
+- At the Company, a re-roll machine beside the sell counter takes a piece and a small fee and turns it into a cosmetic you don't have yet. With Company R&D installed, move it with **B** like its benches.
 - Equipped cosmetics you don't own yet stay hidden from everyone, on dead bodies and on Masked too.
 
 Every player needs this mod. The host's save holds the closet.

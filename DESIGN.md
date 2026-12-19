@@ -90,7 +90,7 @@ Her addition: at the Company, put a piece in, pay a small fee, and get a differe
 - **Any piece can go in**, Spares included, so a duplicate becomes something new.
 - **The value stays the same**, because value comes from how often pieces spawn, not from the cosmetic.
 - **In place [default]:** the piece in your hand changes into the new cosmetic. Once there's a real machine model, it can drop the new piece out of a chute instead; that needs a networked spawn, so it waits for the model.
-- **Where:** beside the Company sell desk, `MachineOffset` **[default 2.5 m to the side]**. Every player builds the same machine locally when the Company loads, so it needs no network object. The host only accepts a re-roll from someone within `MachineReach` **[default 3 m]**.
+- **Where:** beside the Company sell counter, `MachineGap` **[default 1.5 m past the counter's end]**, never in front of it (0.1.6; until 0.1.5 `MachineOffset`). With Company R&D 0.19.11+, players move it with B and Company R&D keeps the spot for everyone. Every player builds the same machine locally when the Company loads, so it needs no network object. The host only accepts a re-roll from someone within `MachineReach` **[default 3 m]**.
 - **Look:** "Gachapon Machine" by Stephanie V (@Booftus), CC BY 4.0, recoloured to dull grey, orange and red and resized to 1.6 m (`MachineModel.cs`). If the model fails to load, a box in the present's purple stands in.
 - **Prompt:** "Re-roll cosmetic ($10) : [E]" while holding a piece; "Hold a cosmetic to re-roll it" otherwise.
 - **Messages:** `CAS_RerollRequest` (client → host), `CAS_Rerolled` (host → all: piece, new cosmetic, new crew balance), `CAS_RerollResult` (host → requester, on refusal). The new balance rides in `CAS_Rerolled` so every player's terminal agrees.
@@ -173,7 +173,7 @@ CAS uses Netcode named messages, as MoreCompany does, so no NetcodePatcher step 
 | Closet | UnlockEverything | false | Debug: everything counts as owned |
 | Reroll | EnableReroll | true | Re-roll machine at the Company |
 | Reroll | RerollFee | 10 | Credits per re-roll |
-| Reroll | MachineOffset | 2.5, 0, 0 | Machine position from the sell desk (every player should match) |
+| Reroll | MachineGap | 1.5 | Metres past the end of the sell counter, on the players' side (every player should match; 0.1.6, replaces MachineOffset) |
 | Reroll | MachineReach | 3 | How close you must stand, in metres |
 | Client | ShowCosmeticOnItem | true | Draw the cosmetic as the item |
 | Client | ItemVisualSize | 0.4 | Largest side of the drawn cosmetic, in metres |
@@ -198,7 +198,7 @@ CAS uses Netcode named messages, as MoreCompany does, so no NetcodePatcher step 
 | Suit Tailor (hers) | Its tab in the MoreCompany window should be unaffected; test together |
 | Re-roll with nothing unowned left | Refused, no fee |
 | Two players re-roll at once | Host handles them in order; each pays and checks the balance separately |
-| Machine clips a wall in a modded Company | Change MachineOffset |
+| Machine clips a wall in a modded Company | Change MachineGap, or move it with B (Company R&D 0.19.11+) |
 | Mixed CAS versions | Warning tip, then best effort |
 
 ## 9. Suit mods and the rack
