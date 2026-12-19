@@ -1,4 +1,5 @@
-## 0.1.7 (not released; code only, not run in the game yet)
+## 0.1.7
+Released as a pre-release on 2026-12-19.
 - A piece now has its own picture in your inventory slot: the cosmetic it rolled, instead of the wrapped present. Each player's game draws each cosmetic's picture once, off screen, the first time it sees that cosmetic on a piece (the log says "made <cosmetic>'s slot icon"), and keeps it for the session. Nothing extra goes over the network. A piece that shows the present (cosmetic unknown, or `ShowCosmeticOnItem=false`) keeps the present's picture.
 - Debug self-test: the "present is hidden" check now looks for what really draws the present (a renderer that still has its mesh), the way the present has been hidden since 0.1.5. It no longer fails because CullFactory or the game switched a renderer flag. A new check looks at the inventory slot picture.
 
