@@ -26,6 +26,8 @@ namespace CosmeticsAsScrap
         private bool restoredFromSave;
         private GameObject visual;
         private readonly List<Renderer> baseRenderers = new List<Renderer>();
+        /// <summary>0.1.5: the present's meshes, kept while the cosmetic is drawn (null: not hidden).</summary>
+        private Dictionary<Component, Mesh> hiddenMeshes;
         private ScanNodeProperties scanNode;
 
         /// <summary>The prefab is a LethalLib clone (PrefabUtils.ClonePrefab), which marks it HideAndDontSave. Netcode instantiates a
@@ -149,9 +151,14 @@ namespace CosmeticsAsScrap
             if (visual != null) { Destroy(visual); visual = null; }
             SetBaseHidden(false); // the recolored present shows until (and unless) the cosmetic is drawn
 
-            if (!Plugin.ShowCosmeticOnItem.Value) return;
+            if (!Plugin.ShowCosmeticOnItem.Value) { CullFactoryRefresh(); return; }
             LazyLoad(CosmeticId);
-            if (!CosmeticRegistry.cosmeticInstances.TryGetValue(CosmeticId, out var instance) || instance == null) return;
+            if (!CosmeticRegistry.cosmeticInstances.TryGetValue(CosmeticId, out var instance) || instance == null)
+            {
+                Plugin.Log.LogWarning($"{CosmeticId} isn't a cosmetic MoreCompany knows on this game; showing the present.");
+                CullFactoryRefresh();
+                return;
+            }
 
             try
             {
@@ -161,6 +168,7 @@ namespace CosmeticsAsScrap
                 foreach (var c in visual.GetComponentsInChildren<CosmeticInstance>(true)) Destroy(c);
                 foreach (var c in visual.GetComponentsInChildren<Collider>(true)) Destroy(c);
                 foreach (var c in visual.GetComponentsInChildren<Rigidbody>(true)) Destroy(c);
+                foreach (var r in visual.GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = false; // a culled original's flag isn't the copy's
                 SetLayerRecursive(visual.transform, gameObject.layer);
                 visual.transform.localPosition = Vector3.zero;
                 visual.transform.localRotation = Quaternion.identity;
@@ -172,13 +180,14 @@ namespace CosmeticsAsScrap
                 Bounds b = renderers[0].bounds;
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
                 float largest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-                if (largest < 0.0001f) { Destroy(visual); visual = null; return; }
+                if (largest < 0.0001f) { Plugin.Log.LogWarning($"{CosmeticId}'s model has no size; showing the present."); Destroy(visual); visual = null; CullFactoryRefresh(); return; }
                 visual.transform.localScale *= Plugin.ItemVisualSize.Value / largest;
                 b = renderers[0].bounds;
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
                 visual.transform.position += transform.position - b.center;
 
                 SetBaseHidden(true);
+                CullFactoryRefresh();
             }
             catch (System.Exception e)
             {
@@ -187,6 +196,7 @@ namespace CosmeticsAsScrap
                 if (visual != null) Destroy(visual);
                 visual = null;
                 SetBaseHidden(false);
+                CullFactoryRefresh();
             }
         }
 
@@ -240,10 +250,58 @@ namespace CosmeticsAsScrap
             }
         }
 
-        /// <summary>forceRenderingOff survives the game's own renderer.enabled toggling.</summary>
+        /// <summary>0.1.5: the present is hidden by taking its meshes away on this copy (put back for the fallback). Until 0.1.4 it
+        /// was hidden with renderer.forceRenderingOff, but CullFactory (fumiko) uses that same flag to cull items: each time it
+        /// refreshes an item (it starts, falls, is picked up, shown or hidden) or shows it again, it sets forceRenderingOff = false
+        /// on every renderer of the item, so the present came back around the small cosmetic. A renderer with no mesh draws
+        /// nothing whatever its flags, and the game's own renderer.enabled toggling (pocketing) doesn't bring it back either.</summary>
         private void SetBaseHidden(bool hidden)
         {
-            foreach (var r in baseRenderers) if (r != null) r.forceRenderingOff = hidden;
+            if (hidden)
+            {
+                if (hiddenMeshes != null) return;
+                hiddenMeshes = new Dictionary<Component, Mesh>();
+                foreach (var r in baseRenderers)
+                {
+                    if (r == null || scanNode != null && r.gameObject == scanNode.gameObject) continue;
+                    if (r is SkinnedMeshRenderer s) { hiddenMeshes[s] = s.sharedMesh; s.sharedMesh = null; }
+                    else if (r.TryGetComponent<MeshFilter>(out var f)) { hiddenMeshes[f] = f.sharedMesh; f.sharedMesh = null; }
+                    else r.forceRenderingOff = true; // not a mesh (none on the present; kept for safety)
+                }
+            }
+            else
+            {
+                if (hiddenMeshes == null) return;
+                foreach (var kv in hiddenMeshes)
+                {
+                    if (kv.Key is SkinnedMeshRenderer s && s != null) s.sharedMesh = kv.Value;
+                    else if (kv.Key is MeshFilter f && f != null) f.sharedMesh = kv.Value;
+                }
+                hiddenMeshes = null;
+            }
+        }
+
+        /// <summary>CullFactory keeps a list of each item's renderers, made when the item starts, before the cosmetic is drawn:
+        /// it's told the item changed (its public DynamicObjectsAPI), so it lists the cosmetic's renderers and the item's size
+        /// again. Without CullFactory this does nothing.</summary>
+        private static System.Action<GrabbableObject> cullRefresh;
+        private static bool cullLooked;
+        private void CullFactoryRefresh()
+        {
+            if (!cullLooked)
+            {
+                cullLooked = true;
+                if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("com.fumiko.CullFactory", out var info) && info.Instance != null)
+                {
+                    var m = info.Instance.GetType().Assembly.GetType("CullFactory.Behaviours.API.DynamicObjectsAPI")
+                        ?.GetMethod("RefreshGrabbableObjectPosition", new[] { typeof(GrabbableObject) });
+                    if (m != null) cullRefresh = (System.Action<GrabbableObject>)System.Delegate.CreateDelegate(typeof(System.Action<GrabbableObject>), m);
+                    else Plugin.Log.LogWarning($"CullFactory {info.Metadata.Version} has no DynamicObjectsAPI.RefreshGrabbableObjectPosition; it may cull a piece by the present's size.");
+                }
+            }
+            if (cullRefresh == null) return;
+            try { cullRefresh(this); }
+            catch (System.Exception e) { Plugin.Log.LogWarning($"CullFactory couldn't refresh a piece: {e.GetBaseException().Message}"); }
         }
 
         private static void SetLayerRecursive(Transform t, int layer)
