@@ -29,6 +29,9 @@ namespace CosmeticsAsScrap
         /// <summary>0.1.5: the present's meshes, kept while the cosmetic is drawn (null: not hidden).</summary>
         private Dictionary<Component, Mesh> hiddenMeshes;
         private ScanNodeProperties scanNode;
+        /// <summary>0.1.7: this piece's inventory slot picture (null: the present's, from the shared Item).</summary>
+        private Sprite slotIcon;
+        private Coroutine iconJob;
 
         /// <summary>The prefab is a LethalLib clone (PrefabUtils.ClonePrefab), which marks it HideAndDontSave. Netcode instantiates a
         /// guest's copies straight from that prefab and the flag stays on them (2026-12-13 LAN run: on the guest both pieces had
@@ -142,6 +145,42 @@ namespace CosmeticsAsScrap
             base.LateUpdate();
             // The game toggles MeshRenderers when pocketing; cosmetics may use SkinnedMeshRenderers, so follow it here.
             if (visual != null && visual.activeSelf == isPocketed) visual.SetActive(!isPocketed);
+            SyncSlotIcon();
+        }
+
+        // ---------- the inventory slot picture (0.1.7) ----------
+
+        /// <summary>Drawn a frame after the cosmetic, once the stripped parts of the copy are really gone.</summary>
+        private void QueueSlotIcon()
+        {
+            if (iconJob != null) StopCoroutine(iconJob);
+            iconJob = StartCoroutine(MakeSlotIcon(CosmeticId));
+        }
+
+        private IEnumerator MakeSlotIcon(string id)
+        {
+            yield return null;
+            iconJob = null;
+            if (id != CosmeticId || visual == null) yield break;
+            slotIcon = SlotIcon.For(id, visual);
+        }
+
+        /// <summary>The game puts itemProperties.itemIcon (the shared present picture) in the slot whenever the piece is picked
+        /// up or switched to; for the local holder, the slot holding this piece shows its own picture instead. Only the local
+        /// player's HUD is touched, so each player's game does this for itself.</summary>
+        private void SyncSlotIcon()
+        {
+            var holder = playerHeldBy;
+            if (holder == null || GameNetworkManager.Instance == null || holder != GameNetworkManager.Instance.localPlayerController) return;
+            var hud = HUDManager.Instance;
+            if (hud == null) return;
+            var want = slotIcon != null ? slotIcon : itemProperties != null ? itemProperties.itemIcon : null;
+            if (want == null) return;
+            var slots = holder.ItemSlots;
+            if (slots != null && hud.itemSlotIcons != null)
+                for (int i = 0; i < slots.Length && i < hud.itemSlotIcons.Length; i++)
+                    if (slots[i] == this && hud.itemSlotIcons[i] != null && hud.itemSlotIcons[i].sprite != want) hud.itemSlotIcons[i].sprite = want;
+            if (holder.ItemOnlySlot == this && hud.itemOnlySlotIcon != null && hud.itemOnlySlotIcon.sprite != want) hud.itemOnlySlotIcon.sprite = want;
         }
 
         // ---------- the cosmetic drawn as the item ----------
@@ -149,6 +188,7 @@ namespace CosmeticsAsScrap
         private void BuildVisual()
         {
             if (visual != null) { Destroy(visual); visual = null; }
+            slotIcon = null; // back to the present's picture until the new cosmetic's is made
             SetBaseHidden(false); // the recolored present shows until (and unless) the cosmetic is drawn
 
             if (!Plugin.ShowCosmeticOnItem.Value) { CullFactoryRefresh(); return; }
@@ -188,6 +228,7 @@ namespace CosmeticsAsScrap
 
                 SetBaseHidden(true);
                 CullFactoryRefresh();
+                QueueSlotIcon();
             }
             catch (System.Exception e)
             {

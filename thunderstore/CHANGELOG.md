@@ -1,3 +1,7 @@
+## 0.1.7 (not released; code only, not run in the game yet)
+- A piece now has its own picture in your inventory slot: the cosmetic it rolled, instead of the wrapped present. Each player's game draws each cosmetic's picture once, off screen, the first time it sees that cosmetic on a piece (the log says "made <cosmetic>'s slot icon"), and keeps it for the session. Nothing extra goes over the network. A piece that shows the present (cosmetic unknown, or `ShowCosmeticOnItem=false`) keeps the present's picture.
+- Debug self-test: the "present is hidden" check now looks for what really draws the present (a renderer that still has its mesh), the way the present has been hidden since 0.1.5. It no longer fails because CullFactory or the game switched a renderer flag. A new check looks at the inventory slot picture.
+
 ## 0.1.6 (not released; code only, not run in the game yet)
 - The re-roll machine at the Company no longer stands in front of the sell counter. It now stands beside the counter, `MachineGap` metres (1.5 by default) past its end, and none of the spots it tries are in front of the counter. The old `MachineOffset` setting is no longer used.
 - With Company R&D 0.19.11 or newer, the machine can be moved with B like Company R&D's benches. The host keeps the new spot and every player sees the machine there, on later visits too.

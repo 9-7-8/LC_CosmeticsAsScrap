@@ -90,6 +90,10 @@ namespace CosmeticsAsScrap.Tests
             Check(me.currentlyHeldObjectServer == natural, "test 7: holding the piece");
             Check(me.isInHangarShipRoom, "test 7: player is in the ship");
             LookChecks(natural, "test 5 (in hand)");
+            yield return new WaitForSecondsRealtime(0.2f);
+            var slotSprite = HUDManager.Instance.itemSlotIcons[me.currentItemSlot].sprite;
+            Check(slotSprite != null && slotSprite != CosmeticItem.Item.itemIcon && slotSprite.name == "CAS_Icon_" + natural.CosmeticId,
+                $"test 5 (in hand): the inventory slot shows the cosmetic's own icon ({slotSprite?.name})");
             yield return Picture(me, null, "piece-in-hand");
             var hanger = FindObjectsOfType<UnlockableSuit>().Select(s => s.GetComponent<InteractTrigger>() ?? s.GetComponentInChildren<InteractTrigger>()).FirstOrDefault(t => t != null && t.enabled);
             Check(hanger != null, "test 7: found a suit hanger");
@@ -266,8 +270,17 @@ namespace CosmeticsAsScrap.Tests
         {
             var visual = c.transform.Cast<Transform>().FirstOrDefault(t => t.name.StartsWith("CAS_Visual_"));
             Check(visual != null && visual.gameObject.activeInHierarchy, $"{label}: draws its cosmetic ({c.CosmeticId})");
-            var baseShown = c.GetComponentsInChildren<Renderer>(true).Where(r => visual == null || !r.transform.IsChildOf(visual)).Count(r => !r.forceRenderingOff);
-            Check(baseShown == 0, $"{label}: the present is hidden ({baseShown} present renderers showing)");
+            // 0.1.7: since 0.1.5 the present is hidden by taking its meshes away, not by forceRenderingOff, and CullFactory flips
+            // forceRenderingOff (and the game flips renderer.enabled when pocketing) on its own. So a present renderer counts as
+            // showing only if it is active and still has something to draw: a mesh, or (not a mesh renderer) no forceRenderingOff.
+            // The scan node's renderer is left alone by the mod and isn't part of the present.
+            var scanGo = c.GetComponentInChildren<ScanNodeProperties>(true)?.gameObject;
+            var baseShown = c.GetComponentsInChildren<Renderer>(true)
+                .Where(r => (visual == null || !r.transform.IsChildOf(visual)) && r.gameObject != scanGo && r.gameObject.activeInHierarchy)
+                .Count(r => r is SkinnedMeshRenderer s ? s.sharedMesh != null
+                    : r is MeshRenderer ? r.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh != null
+                    : !(r is ParticleSystemRenderer) && !r.forceRenderingOff);
+            Check(baseShown == 0, $"{label}: the present is hidden ({baseShown} present renderers still have a mesh to draw)");
             var scan = c.GetComponentInChildren<ScanNodeProperties>(true);
             Check(scan != null && scan.headerText == "Cosmetic", $"{label}: scan says \"{scan?.headerText}\"");
         }
