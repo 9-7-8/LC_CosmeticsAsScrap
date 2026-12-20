@@ -56,7 +56,7 @@ namespace CosmeticsAsScrap
             var root = new GameObject("CAS_RerollMachine");
             // Built in the desk's scene, so it goes away when the Company scene unloads.
             root.transform.SetParent(desk.parent, true);
-            root.transform.rotation = Quaternion.Euler(0f, desk.eulerAngles.y, 0f); // the facing it has always had
+            root.transform.rotation = Quaternion.Euler(0f, desk.eulerAngles.y - 90f, 0f); // turned 90 degrees to its own left (her look, 2026-12-20 play night)
             root.transform.position = FindSpot(deskScript, desk);
 
             var paint = CosmeticItem.Prefab != null ? CosmeticItem.Prefab.GetComponentInChildren<MeshRenderer>(true) : null;

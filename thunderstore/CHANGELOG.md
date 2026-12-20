@@ -1,3 +1,6 @@
+## 0.1.8
+- The re-roll (Gachapon) machine at the Company is turned 90 degrees to its own left. A machine you already moved with Company R&D keeps the spot you gave it.
+
 ## 0.1.7
 Released as a pre-release on 2026-12-19.
 - A piece now has its own picture in your inventory slot: the cosmetic it rolled, instead of the wrapped present. Each player's game draws each cosmetic's picture once, off screen, the first time it sees that cosmetic on a piece (the log says "made <cosmetic>'s slot icon"), and keeps it for the session. Nothing extra goes over the network. A piece that shows the present (cosmetic unknown, or `ShowCosmeticOnItem=false`) keeps the present's picture.
