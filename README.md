@@ -1,39 +1,50 @@
-# Cosmetics As Scrap (CAS) — working folder
+# Cosmetics As Scrap
 
-Status: 0.1.9 (2026-12-25, code clean-up only, no change in behaviour; builds, not run in the game). 0.1.8 (2026-12-20): the re-roll machine turned 90 degrees. 0.1.7 (2026-12-19, code only). 0.1.6 (2026-12-19, code only). 0.1.5 (2026-12-18, code only). 0.1.4 (2026-12-13) built and run in game: solo Debug self-test (`--cas-selftest`, 45 checks) and the two-client LAN test (`--cas-lan` with Modpack Builder's lan.py at Gordion: tests 8 and 12, re-roll balance on both terminals, hide flags on both sides; host 11/11, client 12/12). See `TEST-NOTES.md`.
+A Lethal Company (v81) mod for MoreCompany: your cosmetics have to be found before you can wear them in a game. Cosmetics become scrap you bring back to the ship and add to a closet that the whole crew shares.
 
-0.1.7 (2026-12-19, code only, not run in the game yet): the inventory slot picture (`SlotIcon`). MoreCompany cosmetics have no icon, so each client draws each cosmetic once from the piece's own copy of it: an off-screen orthographic camera (HDRP frame settings: no post-processing, exposure, volumes, custom passes, fog or shadows), the copy's materials swapped for HDRP/Unlit with the same color and texture, drawn on black and on white for alpha, into a 128 px sprite cached per cosmetic id. The piece puts it in the local holder's HUD slot in `LateUpdate` (the game writes `itemProperties.itemIcon` there on every pick-up and slot switch). The shared Item isn't cloned per piece: `SaveItemsInShip` matches `itemProperties` against `allItemsList` by reference, so a per-piece Item would drop the piece from the ship save. Self-test: the present check counts present renderers that still have a mesh (what 0.1.5 takes away), not `forceRenderingOff`, which CullFactory flips; a new check reads the slot sprite.
+## What you get
+- **Cosmetic** is a new scrap item. Each piece is one specific cosmetic, and looks like it on the floor, in your hand and in your inventory slot.
+- **One or two on every moon.** There is one entry in the loot table, so huge cosmetic packs don't crowd out other scrap. A piece's value depends on how many spawn, not on which cosmetic it is.
+- **Add it to the closet.** Bring a piece back to the ship, look at the suit rack while holding it and press **E**. It stays in the closet for that save.
+- **Wear only what you found.** In game, MoreCompany's cosmetics window lists only what is in the closet. The main-menu window still shows everything, and anything you equipped there appears on you once it is in the closet.
+- **A re-roll machine at the Company.** Beside the sell counter. Put a piece in, pay a small fee, and it becomes a cosmetic you don't have yet.
+- Cosmetics that aren't in the closet yet stay hidden from everyone, on dead bodies and on Masked too.
 
-0.1.6 (2026-12-19, code only, not run in the game yet): the re-roll machine's spot (`RerollMachine.FindSpot`). Until 0.1.5 `MachineOffset` (2.5, 0, 0) was taken in the counter trigger's own axes; on v81 Gordion that trigger's +x points into the building, so the default spot was always blocked (the 2026-12-12 self-test logged it, before Company R&D's stations were involved; those stand about 16 m away by the ship door) and the first fallback, (-2.5, 0, 0), was right in front of the counter. Now `Counter` reads the trigger's box (long side, half depth) and takes as the players' face the one towards the ship (`elevatorTransform`); the machine goes beside the counter, `MachineGap` (new key, default 1.5 m) past either end, 0.7 to 2.5 m out from the counter's face, on the players' floor (within 0.4 m of the floor in front of the counter) with room for it; every spot tried is outside `InFrontOfCounter` (the counter's length plus 1 m each side, out to 4 m). `MachineOffset` is no longer bound. With Company R&D 0.19.11+ (soft dependency `nine78.companyrnd`, `CompanyRnDMove`), the machine is passed to `CompanyRnD.Api.AddMovable("CosmeticsAsScrap.RerollMachine", root, "Re-roll machine")` by reflection, so B moves it and Company R&D's host saves and syncs the spot. Self-test: test 16 checks the machine isn't in front of the counter.
+## What it needs
+- Lethal Company v81 with BepInEx, MoreCompany 1.14.0 and LethalLib.
+- **Every player needs this mod.** The host's save holds the closet.
 
-0.1.5 (2026-12-18, code only, not run in the game yet): `CosmeticScrap.SetBaseHidden` hides the present by clearing its `MeshFilter.sharedMesh` (or `SkinnedMeshRenderer.sharedMesh`) on that piece, kept and put back for the fallback, instead of `renderer.forceRenderingOff`. CullFactory 2.1.0 (`GrabbableObjectContents.SetVisible`) sets `forceRenderingOff = !visible` on every renderer of an item each time it refreshes it (start, falling, grab, show/hide) or shows it, so the present came back over the cosmetic. After drawing (or giving up) the piece calls CullFactory's `DynamicObjectsAPI.RefreshGrabbableObjectPosition` by reflection so it lists the cosmetic's renderers and bounds; nothing without CullFactory. `BuildVisual` now logs a warning when the cosmetic isn't registered or its model has no size.
+Works with:
+- **Lazy Cosmetics** (0.2.1 or newer recommended): a piece loads its cosmetic's model when it is first shown.
+- **Company R&D** (0.19.11 or newer): move the re-roll machine with **B**, like its benches.
+- **CullFactory**: pieces keep looking like their cosmetic.
+- **More Suits** and **TooManySuits**: they work as they are, because this mod adds and moves no suits.
+- Mods that hide or replace the suit rack (SuitLocker, suitsTerminal): you add a piece by using it anywhere in the ship.
 
-0.1.4 fix: `CosmeticScrap.OnNetworkSpawn` clears hideFlags on every spawned piece. The prefab is a LethalLib clone (`PrefabUtils.ClonePrefab`, HideAndDontSave) and a guest's Netcode-made copies kept that flag, so `FindObjectsOfType` skipped them; `Net`'s late-join id request now reads Netcode's spawned list.
+## Settings
+In the BepInEx config file. The host's settings count for spawning and the closet. The ones that matter:
+- `TargetPerMoon` (1.5) and `MinPerMoon` (1): how many pieces a moon has.
+- `ValuePerMoon` (60): the total value of all pieces on one moon.
+- `Blacklist`: cosmetics that never appear.
+- `StarterCosmetics`: cosmetics every new save starts with.
+- `KeepClosetWhenFired` (on): the closet survives being fired.
+- `EnableReroll` (on) and `RerollFee` (10): the re-roll machine and its price.
 
-- `research/SURVEY.md` — similar mods, how they work, their complaints, and lessons.
-- `research/MORECOMPANY-HOOKS.md` — MoreCompany 1.14.0 internals CAS relies on.
-- `DESIGN.md` — the design, with every default marked.
-- `src/CosmeticsAsScrap/` — BepInEx project (Plugin, CosmeticItem, CosmeticScrap, Spawning, Roller, Closet, Net, Names, Patches/).
-- `thunderstore/` — manifest, README, CHANGELOG.
-- `BUILD-AND-TEST.md` — what the laptop needs to do. Queued for the laptop to build and test. Re-roll machine model: Gachapon Machine by Stephanie V (@Booftus), CC BY 4.0, to be recolored.
+The full list is in [DESIGN.md](DESIGN.md), section 7.
 
-## Patched methods
+## Install
+Download the zip from [Releases](https://github.com/9-7-8/LC_CosmeticsAsScrap/releases) and import it into your mod manager, or unzip it into your profile folder.
 
-All Harmony patches are in `src/CosmeticsAsScrap/Patches/`. Only one can skip the original.
+## Known limits
+- Made for MoreCompany 1.14.0. Another version of MoreCompany may not work.
+- A cosmetic that can't be drawn as an item looks like a purple present.
 
-| Type::Method | Patch | Why |
-|---|---|---|
-| `GameNetworkManager::Start` | postfix | The main menu: builds and registers the Cosmetic item before any lobby starts |
-| `PlayerControllerB::ConnectClientToPlayerObject` | postfix | Registers the `CAS_` named messages (the hook MoreCompany uses for its own) |
-| `GameNetworkManager::SetInstanceValuesBackToDefault` | postfix | Unregisters them and forgets the closet when the lobby ends |
-| `StartOfRound::Start` | postfix | The host reads the closet from the save file |
-| `StartOfRound::ResetShip` | postfix | Fired: the host re-saves or clears the closet (`KeepClosetWhenFired`) and sends it to everyone |
-| `RoundManager::SpawnScrapInLevel` | prefix, postfix, finalizer | Sets the item's rarity and value for this moon; tops up to `MinPerMoon`; puts the moon's scrap table back even if spawning threw |
-| `PlayerControllerB::SetHoverTipAndCurrentInteractTrigger` | postfix | While holding a piece, a suit hanger's prompt reads "Add cosmetic to closet" |
-| `InteractTrigger::Interact` | prefix, skips the original only for the local player holding a piece at a suit hanger | E on a hanger adds the piece and changes no suit |
-| `StartOfRound::OnPlayerDC` | postfix | Forgets the cosmetics list of the player who left |
-| `MoreCompany.CosmeticSyncPatch::UpdateCosmeticsForPlayer` (MoreCompany 1.14.0) | prefix | In a lobby, a player's cosmetics are cut down to those in the closet (players, bodies, Masked) |
-| `MoreCompany.Cosmetics.CosmeticRegistry::PopulateCosmetics` | prefix, finalizer | The in-game cosmetics window lists only closeted cosmetics; the full registry is put back afterwards |
-| `MoreCompany.Cosmetics.CosmeticRegistry::UpdateCosmeticsOnDisplayGuy` | prefix, finalizer | The in-game preview model wears only closeted cosmetics; the player's own selection is put back afterwards |
+## Testing
+Tested with an automated in-game self-test and with two copies of the game over LAN on one PC. The inventory slot picture, the CullFactory support and the re-roll machine's place beside the counter have not been run in the game yet. Not yet played with a second player.
 
-`CosmeticScrap` (the item's script) overrides `PhysicsProp`'s `OnNetworkSpawn`, `Start`, `LateUpdate`, `ItemActivate`, `GetItemDataToSave` and `LoadItemSaveData`. Soft dependencies found by GUID, no patches: Lazy Cosmetics (`Api.EnsureLoaded`), CullFactory (`DynamicObjectsAPI.RefreshGrabbableObjectPosition`), Company R&D (`Api.AddMovable`).
+## Licence and credits
+GPL-3.0, see LICENSE.
+
+Re-roll machine model: "Gachapon Machine" by Stephanie V (@Booftus) on Sketchfab (https://sketchfab.com/3d-models/gachapon-machine-ba7dd992be614b3185d24177dde6a127), licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Recoloured to the game's greys, orange and red; resized. See [CREDITS.md](CREDITS.md).
+
+Developers: how it works and the patched game methods are in [DEVELOPERS.md](DEVELOPERS.md).
