@@ -1,6 +1,6 @@
 # Cosmetics As Scrap (CAS) — working folder
 
-Status: 0.1.7 (2026-12-19, code only). 0.1.6 (2026-12-19, code only). 0.1.5 (2026-12-18, code only). 0.1.4 (2026-12-13) built and run in game: solo Debug self-test (`--cas-selftest`, 45 checks) and the two-client LAN test (`--cas-lan` with Modpack Builder's lan.py at Gordion: tests 8 and 12, re-roll balance on both terminals, hide flags on both sides; host 11/11, client 12/12). See `TEST-NOTES.md`.
+Status: 0.1.9 (2026-12-25, code clean-up only, no change in behaviour; builds, not run in the game). 0.1.8 (2026-12-20): the re-roll machine turned 90 degrees. 0.1.7 (2026-12-19, code only). 0.1.6 (2026-12-19, code only). 0.1.5 (2026-12-18, code only). 0.1.4 (2026-12-13) built and run in game: solo Debug self-test (`--cas-selftest`, 45 checks) and the two-client LAN test (`--cas-lan` with Modpack Builder's lan.py at Gordion: tests 8 and 12, re-roll balance on both terminals, hide flags on both sides; host 11/11, client 12/12). See `TEST-NOTES.md`.
 
 0.1.7 (2026-12-19, code only, not run in the game yet): the inventory slot picture (`SlotIcon`). MoreCompany cosmetics have no icon, so each client draws each cosmetic once from the piece's own copy of it: an off-screen orthographic camera (HDRP frame settings: no post-processing, exposure, volumes, custom passes, fog or shadows), the copy's materials swapped for HDRP/Unlit with the same color and texture, drawn on black and on white for alpha, into a 128 px sprite cached per cosmetic id. The piece puts it in the local holder's HUD slot in `LateUpdate` (the game writes `itemProperties.itemIcon` there on every pick-up and slot switch). The shared Item isn't cloned per piece: `SaveItemsInShip` matches `itemProperties` against `allItemsList` by reference, so a per-piece Item would drop the piece from the ship save. Self-test: the present check counts present renderers that still have a mesh (what 0.1.5 takes away), not `forceRenderingOff`, which CullFactory flips; a new check reads the slot sprite.
 
@@ -16,3 +16,24 @@ Status: 0.1.7 (2026-12-19, code only). 0.1.6 (2026-12-19, code only). 0.1.5 (202
 - `src/CosmeticsAsScrap/` — BepInEx project (Plugin, CosmeticItem, CosmeticScrap, Spawning, Roller, Closet, Net, Names, Patches/).
 - `thunderstore/` — manifest, README, CHANGELOG.
 - `BUILD-AND-TEST.md` — what the laptop needs to do. Queued for the laptop to build and test. Re-roll machine model: Gachapon Machine by Stephanie V (@Booftus), CC BY 4.0, to be recolored.
+
+## Patched methods
+
+All Harmony patches are in `src/CosmeticsAsScrap/Patches/`. Only one can skip the original.
+
+| Type::Method | Patch | Why |
+|---|---|---|
+| `GameNetworkManager::Start` | postfix | The main menu: builds and registers the Cosmetic item before any lobby starts |
+| `PlayerControllerB::ConnectClientToPlayerObject` | postfix | Registers the `CAS_` named messages (the hook MoreCompany uses for its own) |
+| `GameNetworkManager::SetInstanceValuesBackToDefault` | postfix | Unregisters them and forgets the closet when the lobby ends |
+| `StartOfRound::Start` | postfix | The host reads the closet from the save file |
+| `StartOfRound::ResetShip` | postfix | Fired: the host re-saves or clears the closet (`KeepClosetWhenFired`) and sends it to everyone |
+| `RoundManager::SpawnScrapInLevel` | prefix, postfix, finalizer | Sets the item's rarity and value for this moon; tops up to `MinPerMoon`; puts the moon's scrap table back even if spawning threw |
+| `PlayerControllerB::SetHoverTipAndCurrentInteractTrigger` | postfix | While holding a piece, a suit hanger's prompt reads "Add cosmetic to closet" |
+| `InteractTrigger::Interact` | prefix, skips the original only for the local player holding a piece at a suit hanger | E on a hanger adds the piece and changes no suit |
+| `StartOfRound::OnPlayerDC` | postfix | Forgets the cosmetics list of the player who left |
+| `MoreCompany.CosmeticSyncPatch::UpdateCosmeticsForPlayer` (MoreCompany 1.14.0) | prefix | In a lobby, a player's cosmetics are cut down to those in the closet (players, bodies, Masked) |
+| `MoreCompany.Cosmetics.CosmeticRegistry::PopulateCosmetics` | prefix, finalizer | The in-game cosmetics window lists only closeted cosmetics; the full registry is put back afterwards |
+| `MoreCompany.Cosmetics.CosmeticRegistry::UpdateCosmeticsOnDisplayGuy` | prefix, finalizer | The in-game preview model wears only closeted cosmetics; the player's own selection is put back afterwards |
+
+`CosmeticScrap` (the item's script) overrides `PhysicsProp`'s `OnNetworkSpawn`, `Start`, `LateUpdate`, `ItemActivate`, `GetItemDataToSave` and `LoadItemSaveData`. Soft dependencies found by GUID, no patches: Lazy Cosmetics (`Api.EnsureLoaded`), CullFactory (`DynamicObjectsAPI.RefreshGrabbableObjectPosition`), Company R&D (`Api.AddMovable`).

@@ -5,7 +5,7 @@ using UnityEngine.Rendering.HighDefinition;
 namespace CosmeticsAsScrap
 {
     /// <summary>
-    /// 0.1.7: the inventory slot picture of a piece. MoreCompany cosmetics come with no icon, so each game draws each cosmetic
+    /// The inventory slot picture of a piece. MoreCompany cosmetics come with no icon, so each game draws each cosmetic
     /// once, off screen, into a small picture and keeps it for the rest of the session (one per cosmetic id). Every player
     /// makes their own; nothing goes over the network.
     /// The picture is drawn flat (each material's own color and texture, no lights, no exposure, no post-processing), so it
@@ -17,6 +17,9 @@ namespace CosmeticsAsScrap
     internal static class SlotIcon
     {
         private const int Size = 128;
+        /// <summary>A model smaller than this (metres) can't be framed or scaled.</summary>
+        internal const float TooSmall = 0.0001f;
+        private const int MinAlpha = 8; // fainter pixels are left see-through: they are noise from the two-pass difference
         private static readonly Vector3 Stage = new Vector3(0f, -4000f, 0f); // far below every map; drawn and removed in one call
         private static readonly Dictionary<string, Sprite> made = new Dictionary<string, Sprite>();
         private static readonly HashSet<string> failed = new HashSet<string>();
@@ -71,7 +74,7 @@ namespace CosmeticsAsScrap
                 Bounds b = renderers[0].bounds;
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
                 float radius = b.extents.magnitude;
-                if (radius < 0.0001f) return null;
+                if (radius < TooSmall) return null;
 
                 // Three-quarter view from the front (a cosmetic's front faces the player's forward, +z), a little from above.
                 camGo = new GameObject("CAS_IconCamera") { hideFlags = HideFlags.HideAndDontSave };
@@ -119,7 +122,7 @@ namespace CosmeticsAsScrap
                     Color32 k = onBlack[i], w = onWhite[i];
                     int diff = ((w.r - k.r) + (w.g - k.g) + (w.b - k.b)) / 3;
                     int a = Mathf.Clamp(255 - diff, 0, 255);
-                    if (a < 8) { px[i] = new Color32(0, 0, 0, 0); continue; }
+                    if (a < MinAlpha) { px[i] = new Color32(0, 0, 0, 0); continue; }
                     any = true;
                     px[i] = new Color32((byte)Mathf.Min(255, k.r * 255 / a), (byte)Mathf.Min(255, k.g * 255 / a), (byte)Mathf.Min(255, k.b * 255 / a), (byte)a);
                 }
@@ -176,7 +179,8 @@ namespace CosmeticsAsScrap
                 col.a = 1f;
                 if (tex != null) m.SetTexture("_UnlitColorMap", tex);
                 m.SetColor("_UnlitColor", col);
-                try { HDMaterial.ValidateMaterial(m); } catch { } // keywords and passes, as the editor would set them
+                try { HDMaterial.ValidateMaterial(m); } // keywords and passes, as the editor would set them
+                catch { } // without them the picture is drawn anyway, and an empty one is reported by Draw
                 temps.Add(m);
                 mats[i] = m;
             }

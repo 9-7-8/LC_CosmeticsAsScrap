@@ -30,8 +30,9 @@ namespace CosmeticsAsScrap
         {
             unchecked
             {
-                uint h = 2166136261;
-                foreach (char c in s) { h ^= c; h *= 16777619; }
+                const uint FnvOffset = 2166136261, FnvPrime = 16777619;
+                uint h = FnvOffset;
+                foreach (char c in s) { h ^= c; h *= FnvPrime; }
                 return (int)h;
             }
         }

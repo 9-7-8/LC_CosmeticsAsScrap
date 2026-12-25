@@ -12,6 +12,7 @@ namespace CosmeticsAsScrap
     internal static class Closet
     {
         private const string SaveKey = "CAS_Closet";
+        private const string ChallengeSaveFile = "LCChallengeFile"; // the game's weekly challenge save: no closet is kept for it
 
         private static readonly HashSet<string> owned = new HashSet<string>(StringComparer.Ordinal);
 
@@ -43,9 +44,9 @@ namespace CosmeticsAsScrap
 
         // ---------- host ----------
 
-        private static string SaveFile => GameNetworkManager.Instance?.currentSaveFileName;                        // GUESS (v81 name)
+        private static string SaveFile => GameNetworkManager.Instance?.currentSaveFileName;
         private static bool IsChallenge =>
-            SaveFile == "LCChallengeFile" || (StartOfRound.Instance != null && StartOfRound.Instance.isChallengeFile); // GUESS (v81 names)
+            SaveFile == ChallengeSaveFile || (StartOfRound.Instance != null && StartOfRound.Instance.isChallengeFile);
 
         public static void HostLoad()
         {

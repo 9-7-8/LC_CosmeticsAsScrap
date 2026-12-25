@@ -9,8 +9,6 @@ namespace CosmeticsAsScrap
     /// The one "Cosmetic" scrap item. The host picks its cosmetic one frame after it spawns
     /// (or restores it from the ship save) and tells everyone. It scans as "Cosmetic" whatever it rolled.
     /// It looks like the cosmetic it rolled; if that can't be drawn, it keeps the recolored present it was copied from.
-    /// Game members used here are the usual GrabbableObject/PhysicsProp API; they are GUESSES for v81
-    /// until checked against the decompiled DLL (see BUILD-AND-TEST.md).
     /// </summary>
     public class CosmeticScrap : PhysicsProp
     {
@@ -26,15 +24,15 @@ namespace CosmeticsAsScrap
         private bool restoredFromSave;
         private GameObject visual;
         private readonly List<Renderer> baseRenderers = new List<Renderer>();
-        /// <summary>0.1.5: the present's meshes, kept while the cosmetic is drawn (null: not hidden).</summary>
+        /// <summary>The present's meshes, kept while the cosmetic is drawn (null: not hidden).</summary>
         private Dictionary<Component, Mesh> hiddenMeshes;
         private ScanNodeProperties scanNode;
-        /// <summary>0.1.7: this piece's inventory slot picture (null: the present's, from the shared Item).</summary>
+        /// <summary>This piece's inventory slot picture (null: the present's, from the shared Item).</summary>
         private Sprite slotIcon;
         private Coroutine iconJob;
 
         /// <summary>The prefab is a LethalLib clone (PrefabUtils.ClonePrefab), which marks it HideAndDontSave. Netcode instantiates a
-        /// guest's copies straight from that prefab and the flag stays on them (2026-12-13 LAN run: on the guest both pieces had
+        /// guest's copies straight from that prefab and the flag stays on them (seen in a LAN run: on the guest both pieces had
         /// HideAndDontSave, and FindObjectsOfType found none). Such objects are skipped by FindObjectsOfType, so other mods
         /// (scanners, sell-all, Ship Inventory, loot counters) and our own late-join id request missed pieces on guests. Every
         /// spawned copy, on every side, is made a normal scene object again; the prefab itself is never spawned, so it keeps its flags.</summary>
@@ -101,7 +99,7 @@ namespace CosmeticsAsScrap
         {
             if (value < 0 || HostSetValue == value) return;
             HostSetValue = value;
-            SetScrapValue(value); // GUESS (v81 name); also updates the scan node's value line
+            SetScrapValue(value); // also updates the scan node's value line
             if (scanNode != null) scanNode.headerText = ScanName;
         }
 
@@ -148,7 +146,7 @@ namespace CosmeticsAsScrap
             SyncSlotIcon();
         }
 
-        // ---------- the inventory slot picture (0.1.7) ----------
+        // ---------- the inventory slot picture ----------
 
         /// <summary>Drawn a frame after the cosmetic, once the stripped parts of the copy are really gone.</summary>
         private void QueueSlotIcon()
@@ -220,7 +218,7 @@ namespace CosmeticsAsScrap
                 Bounds b = renderers[0].bounds;
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
                 float largest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-                if (largest < 0.0001f) { Plugin.Log.LogWarning($"{CosmeticId}'s model has no size; showing the present."); Destroy(visual); visual = null; CullFactoryRefresh(); return; }
+                if (largest < SlotIcon.TooSmall) { Plugin.Log.LogWarning($"{CosmeticId}'s model has no size; showing the present."); Destroy(visual); visual = null; CullFactoryRefresh(); return; }
                 visual.transform.localScale *= Plugin.ItemVisualSize.Value / largest;
                 b = renderers[0].bounds;
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
@@ -291,10 +289,10 @@ namespace CosmeticsAsScrap
             }
         }
 
-        /// <summary>0.1.5: the present is hidden by taking its meshes away on this copy (put back for the fallback). Until 0.1.4 it
-        /// was hidden with renderer.forceRenderingOff, but CullFactory (fumiko) uses that same flag to cull items: each time it
-        /// refreshes an item (it starts, falls, is picked up, shown or hidden) or shows it again, it sets forceRenderingOff = false
-        /// on every renderer of the item, so the present came back around the small cosmetic. A renderer with no mesh draws
+        /// <summary>The present is hidden by taking its meshes away on this copy (put back for the fallback), not with
+        /// renderer.forceRenderingOff: CullFactory (fumiko) uses that same flag to cull items. Each time it refreshes an item
+        /// (it starts, falls, is picked up, shown or hidden) or shows it again, it sets forceRenderingOff = false on every
+        /// renderer of the item, which would bring the present back around the small cosmetic. A renderer with no mesh draws
         /// nothing whatever its flags, and the game's own renderer.enabled toggling (pocketing) doesn't bring it back either.</summary>
         private void SetBaseHidden(bool hidden)
         {
@@ -325,6 +323,7 @@ namespace CosmeticsAsScrap
         /// <summary>CullFactory keeps a list of each item's renderers, made when the item starts, before the cosmetic is drawn:
         /// it's told the item changed (its public DynamicObjectsAPI), so it lists the cosmetic's renderers and the item's size
         /// again. Without CullFactory this does nothing.</summary>
+        private const string CullFactoryGuid = "com.fumiko.CullFactory";
         private static System.Action<GrabbableObject> cullRefresh;
         private static bool cullLooked;
         private void CullFactoryRefresh()
@@ -332,7 +331,7 @@ namespace CosmeticsAsScrap
             if (!cullLooked)
             {
                 cullLooked = true;
-                if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("com.fumiko.CullFactory", out var info) && info.Instance != null)
+                if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(CullFactoryGuid, out var info) && info.Instance != null)
                 {
                     var m = info.Instance.GetType().Assembly.GetType("CullFactory.Behaviours.API.DynamicObjectsAPI")
                         ?.GetMethod("RefreshGrabbableObjectPosition", new[] { typeof(GrabbableObject) });

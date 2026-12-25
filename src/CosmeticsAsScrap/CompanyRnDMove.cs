@@ -6,7 +6,7 @@ using UnityEngine;
 namespace CosmeticsAsScrap
 {
     /// <summary>
-    /// 0.1.6 (the owner, 2026-12-18: "it should be allowed to be moved with B when crd is installed"): with Company R&amp;D
+    /// With Company R&amp;D
     /// 0.19.11 or newer (soft dependency, found by reflection), the re-roll machine is handed to its
     /// <c>CompanyRnD.Api.AddMovable</c>. Players then move it with B like Company R&amp;D's benches; Company R&amp;D's host keeps
     /// the spot in its save and sends it to everyone, and puts every player's machine there on later visits. Without Company

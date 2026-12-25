@@ -1,3 +1,6 @@
+## 0.1.9
+- Code clean-up; no change in behaviour.
+
 ## 0.1.8
 - The re-roll (Gachapon) machine at the Company is turned 90 degrees to its own left. A machine you already moved with Company R&D keeps the spot you gave it.
 

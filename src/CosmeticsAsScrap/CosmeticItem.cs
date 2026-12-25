@@ -17,6 +17,8 @@ namespace CosmeticsAsScrap
         public static Item Item { get; private set; }
         public static GameObject Prefab { get; private set; }
 
+        private const float PoundsPerWeightUnit = 105f; // the game shows (weight - 1) * 105 lb
+
         public static void CreateOnce()
         {
             if (Item != null) return;
@@ -26,7 +28,7 @@ namespace CosmeticsAsScrap
             GameObject basePrefab = FindBasePrefab(nm, Plugin.BaseItem.Value);
             if (basePrefab == null) { Plugin.Log.LogError("No usable vanilla scrap prefab to copy; Cosmetic not registered."); return; }
 
-            // LethalLib's clone gives a stable GlobalObjectIdHash from our assembly name + prefab name (verified in LethalLib source).
+            // LethalLib's clone gives a stable GlobalObjectIdHash from our assembly name + prefab name.
             Prefab = LethalLib.Modules.NetworkPrefabs.CloneNetworkPrefab(basePrefab, "CAS_Cosmetic");
             if (!nm.NetworkConfig.Prefabs.Contains(Prefab)) nm.AddNetworkPrefab(Prefab); // in case LethalLib's own pass already ran
 
@@ -45,7 +47,7 @@ namespace CosmeticsAsScrap
             item.spawnPrefab = Prefab;
             item.isScrap = true;
             Spawning.ApplyValueRange(item, Spawning.DefaultValueMultiplier); // set again on each moon with the real multiplier
-            item.weight = 1f + Plugin.WeightPounds.Value / 105f; // the game shows (weight - 1) * 105 lb
+            item.weight = 1f + Plugin.WeightPounds.Value / PoundsPerWeightUnit;
             item.twoHanded = false;
             item.isConductiveMetal = false;
             item.saveItemVariable = true;                       // so GetItemDataToSave keeps the cosmetic in the ship save
@@ -54,7 +56,7 @@ namespace CosmeticsAsScrap
             Item = item;
 
             // Rarity 1 is a placeholder: Spawning sets the real rarity on each moon from TargetPerMoon.
-            Items.RegisterScrap(item, 1, Levels.LevelTypes.All); // verified signature in LethalLib source
+            Items.RegisterScrap(item, 1, Levels.LevelTypes.All);
             Plugin.Log.LogInfo($"Registered Cosmetic (copied from {basePrefab.name}) on every moon, about {Plugin.TargetPerMoon.Value} per moon");
         }
 

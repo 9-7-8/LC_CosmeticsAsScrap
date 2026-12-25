@@ -5,14 +5,14 @@ using UnityEngine;
 namespace CosmeticsAsScrap
 {
     /// <summary>
-    /// Patches on the game itself. Method and field names are the usual LC names but are GUESSES for v81
-    /// until checked against the decompiled Assembly-CSharp (see BUILD-AND-TEST.md).
+    /// Patches on the game itself.
     /// </summary>
     [HarmonyPatch]
     internal static class GamePatches
     {
         // ---------- lifecycle ----------
 
+        // The main menu: the network prefab list exists, and no lobby has started, so the item can still be registered.
         [HarmonyPatch(typeof(GameNetworkManager), "Start")]
         [HarmonyPostfix]
         private static void CreateItem() => CosmeticItem.CreateOnce();
@@ -25,6 +25,7 @@ namespace CosmeticsAsScrap
         [HarmonyPostfix]
         private static void UnregisterMessages() => Net.Unregister();
 
+        // A lobby's ship has just loaded: the save file is known, so the host can read the closet.
         [HarmonyPatch(typeof(StartOfRound), "Start")]
         [HarmonyPostfix]
         private static void LoadCloset()
@@ -44,14 +45,17 @@ namespace CosmeticsAsScrap
 
         // ---------- spawning: rarity per moon, value from frequency, top-up to MinPerMoon ----------
 
+        // Before the game picks scrap: give the Cosmetic item its rarity and value for this moon.
         [HarmonyPatch(typeof(RoundManager), "SpawnScrapInLevel")]
         [HarmonyPrefix]
         private static void BeforeScrap(RoundManager __instance) => Spawning.Before(__instance);
 
+        // After the game placed its scrap: count the pieces and place more up to MinPerMoon.
         [HarmonyPatch(typeof(RoundManager), "SpawnScrapInLevel")]
         [HarmonyPostfix]
         private static void AfterScrap(RoundManager __instance) => Spawning.After(__instance);
 
+        // Whether or not spawning threw: the moon's scrap table goes back to what it was.
         [HarmonyPatch(typeof(RoundManager), "SpawnScrapInLevel")]
         [HarmonyFinalizer]
         private static System.Exception RestoreScrapTable(System.Exception __exception)
@@ -66,7 +70,7 @@ namespace CosmeticsAsScrap
         // switching their InteractTrigger off) work as they do without CAS. While a player holds a Cosmetic piece,
         // CAS takes over pressing E on any hanger that the game still lets them use.
 
-        private static CosmeticScrap HeldCosmetic(PlayerControllerB p) => p?.currentlyHeldObjectServer as CosmeticScrap; // GUESS (v81 name)
+        private static CosmeticScrap HeldCosmetic(PlayerControllerB p) => p?.currentlyHeldObjectServer as CosmeticScrap;
 
         private static bool IsSuit(InteractTrigger t) =>
             t != null && (t.GetComponent<UnlockableSuit>() != null || t.GetComponentInParent<UnlockableSuit>() != null);
@@ -78,7 +82,7 @@ namespace CosmeticsAsScrap
             {
                 if (suit == null || !suit.isActiveAndEnabled) continue;
                 var t = suit.GetComponent<InteractTrigger>() ?? suit.GetComponentInChildren<InteractTrigger>();
-                if (t != null && t.enabled && t.interactable) return true; // GUESS (v81 name: interactable)
+                if (t != null && t.enabled && t.interactable) return true;
             }
             return false;
         }
@@ -111,7 +115,7 @@ namespace CosmeticsAsScrap
         // suit change that didn't happen.
         [HarmonyPatch(typeof(InteractTrigger), "Interact")]
         [HarmonyPrefix]
-        private static bool RackInteract(InteractTrigger __instance, Transform playerTransform) // GUESS (v81 signature)
+        private static bool RackInteract(InteractTrigger __instance, Transform playerTransform)
         {
             if (playerTransform == null || !IsSuit(__instance)) return true;
             var local = StartOfRound.Instance?.localPlayerController;

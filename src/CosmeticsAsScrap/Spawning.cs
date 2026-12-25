@@ -11,7 +11,6 @@ namespace CosmeticsAsScrap
     /// 2. sets its value range from frequency alone (ValuePerMoon / TargetPerMoon),
     /// 3. places more pieces if fewer than MinPerMoon spawned,
     /// 4. puts the moon's table back as it was.
-    /// RoundManager / SelectableLevel / RandomScrapSpawn member names are GUESSES for v81 (see BUILD-AND-TEST.md).
     /// </summary>
     internal static class Spawning
     {
@@ -58,8 +57,8 @@ namespace CosmeticsAsScrap
         {
             active = false;
             if (!Net.IsHost || CosmeticItem.Item == null || rm == null) return;
-            var level = rm.currentLevel;                       // GUESS (v81 name)
-            table = level?.spawnableScrap;                     // GUESS (v81 name)
+            var level = rm.currentLevel;
+            table = level?.spawnableScrap;
             if (table == null) return;
 
             entry = table.FirstOrDefault(e => e != null && e.spawnableItem == CosmeticItem.Item);
@@ -67,14 +66,14 @@ namespace CosmeticsAsScrap
             if (addedEntry)
             {
                 // A moon LethalLib didn't reach (some custom moons build their table late). Add for this round only.
-                entry = new SpawnableItemWithRarity(CosmeticItem.Item, 0); // v81: the only constructor is (Item newItem, int newRarity) (checked 2026-12-11)
+                entry = new SpawnableItemWithRarity(CosmeticItem.Item, 0); // rarity is set below
                 table.Add(entry);
             }
             oldRarity = entry.rarity;
             before = new HashSet<ulong>(Object.FindObjectsOfType<CosmeticScrap>().Select(c => c.NetworkObjectId));
             active = true;
 
-            ApplyValueRange(CosmeticItem.Item, rm.scrapValueMultiplier); // GUESS (v81 name)
+            ApplyValueRange(CosmeticItem.Item, rm.scrapValueMultiplier);
 
             if (NoneWanted())
             {
@@ -83,10 +82,10 @@ namespace CosmeticsAsScrap
                 return;
             }
 
-            float expectedScrap = (level.minScrap + level.maxScrap) / 2f * Mathf.Max(0.1f, rm.scrapAmountMultiplier); // GUESS (v81 names)
+            float expectedScrap = (level.minScrap + level.maxScrap) / 2f * Mathf.Max(0.1f, rm.scrapAmountMultiplier);
             int others = table.Where(e => e != null && e != entry).Sum(e => Mathf.Max(0, e.rarity));
             entry.rarity = RarityFor(Plugin.TargetPerMoon.Value, others, expectedScrap);
-            Plugin.Log.LogInfo($"{level.PlanetName}: Cosmetic rarity {entry.rarity} against {others} for the rest " + // GUESS PlanetName
+            Plugin.Log.LogInfo($"{level.PlanetName}: Cosmetic rarity {entry.rarity} against {others} for the rest " +
                                $"(about {expectedScrap:0.#} scrap, aiming for {Plugin.TargetPerMoon.Value}); value about {AverageValue:0}");
         }
 
@@ -132,22 +131,22 @@ namespace CosmeticsAsScrap
         /// </summary>
         private static void SpawnOne(RoundManager rm)
         {
-            var spots = Object.FindObjectsOfType<RandomScrapSpawn>();                     // GUESS (v81 name)
+            var spots = Object.FindObjectsOfType<RandomScrapSpawn>();
             if (spots.Length == 0) { Plugin.Log.LogWarning("No scrap spots on this moon; can't place a Cosmetic piece."); return; }
-            var free = spots.Where(s => !s.spawnUsed).ToArray();                          // GUESS (v81 name)
+            var free = spots.Where(s => !s.spawnUsed).ToArray();
             var spot = (free.Length > 0 ? free : spots)[Random.Range(0, free.Length > 0 ? free.Length : spots.Length)];
             spot.spawnUsed = true;
 
             Vector3 pos = spot.transform.position;
-            Transform parent = rm.spawnedScrapContainer;                                  // GUESS (v81 name)
+            Transform parent = rm.spawnedScrapContainer;
             var go = Object.Instantiate(CosmeticItem.Prefab, pos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), parent);
             var piece = go.GetComponent<CosmeticScrap>();
             int value = RollShownValue();
-            piece.fallTime = 0f;          // drop to the floor like vanilla scrap (GUESS v81 name)
-            piece.SetScrapValue(value);   // GUESS (v81 name)
+            piece.fallTime = 0f;          // drop to the floor like vanilla scrap
+            piece.SetScrapValue(value);
             piece.HostSetValue = value;
             go.GetComponent<NetworkObject>().Spawn();
-            rm.totalScrapValueInLevel += value;                                           // GUESS (v81 name)
+            rm.totalScrapValueInLevel += value;
         }
     }
 }

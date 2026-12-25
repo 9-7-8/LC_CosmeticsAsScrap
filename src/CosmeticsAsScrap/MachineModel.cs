@@ -22,6 +22,10 @@ namespace CosmeticsAsScrap
             new Color(0.45f, 0.13f, 0.11f),
         };
 
+        private const string BundleResource = "CosmeticsAsScrap.cas_machine", PrefabName = "CAS_GachaponMachine";
+        private static readonly string[] TextureSlots = { "_BaseColorMap", "_MainTex", "_MaskMap", "_NormalMap", "_EmissiveColorMap" };
+        private const float PaintSmoothness = 0.35f, PaintMetallic = 0.2f; // dull painted metal
+
         private static GameObject prefab;
         private static bool tried;
         private static Material[] mats;
@@ -32,13 +36,13 @@ namespace CosmeticsAsScrap
             tried = true;
             try
             {
-                using (var s = typeof(MachineModel).Assembly.GetManifestResourceStream("CosmeticsAsScrap.cas_machine"))
+                using (var s = typeof(MachineModel).Assembly.GetManifestResourceStream(BundleResource))
                 {
                     if (s == null) { Plugin.Log.LogWarning("Re-roll machine model missing from the DLL; using a box."); return null; }
                     var bytes = new byte[s.Length];
                     s.Read(bytes, 0, bytes.Length);
                     var bundle = AssetBundle.LoadFromMemory(bytes);
-                    prefab = bundle != null ? bundle.LoadAsset<GameObject>("CAS_GachaponMachine") : null;
+                    prefab = bundle != null ? bundle.LoadAsset<GameObject>(PrefabName) : null;
                 }
             }
             catch (Exception e) { Plugin.Log.LogWarning("Re-roll machine model didn't load; using a box. " + e.Message); }
@@ -55,13 +59,13 @@ namespace CosmeticsAsScrap
                 for (int i = 0; i < Palette.Length; i++)
                 {
                     var m = new Material(basis) { name = "CAS machine paint " + i };
-                    foreach (var tex in new[] { "_BaseColorMap", "_MainTex", "_MaskMap", "_NormalMap", "_EmissiveColorMap" })
+                    foreach (var tex in TextureSlots)
                         if (m.HasProperty(tex)) m.SetTexture(tex, null);
                     if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Palette[i]);
                     if (m.HasProperty("_Color")) m.SetColor("_Color", Palette[i]);
                     if (m.HasProperty("_EmissiveColor")) m.SetColor("_EmissiveColor", Color.black);
-                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.35f);
-                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.2f);
+                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", PaintSmoothness);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", PaintMetallic);
                     mats[i] = m;
                 }
             }

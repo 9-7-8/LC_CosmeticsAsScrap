@@ -8,22 +8,25 @@ namespace CosmeticsAsScrap
     /// <summary>Auto: allow adding anywhere in the ship only when no suit hanger can be used (a mod hid or replaced the rack).</summary>
     public enum AddAnywhereMode { Auto, On, Off }
 
-    // Untested. See BUILD-AND-TEST.md for the names to check against the v81 game DLL.
+    /// <summary>MoreCompany cosmetics become scrap: pieces spawn on moons, are added to a closet kept with the save at
+    /// the suit rack, and only closeted cosmetics show while in a lobby. Settings are bound here; the work is in the
+    /// other classes.</summary>
     [BepInPlugin(Guid, Name, Version)]
-    [BepInDependency("me.swipez.melonloader.morecompany", BepInDependency.DependencyFlags.HardDependency)] // verified in MoreCompany source (1.14.0)
-    [BepInDependency("evaisa.lethallib", BepInDependency.DependencyFlags.HardDependency)]                 // verified in LethalLib source
-    [BepInDependency(CompanyRnDMove.Guid, BepInDependency.DependencyFlags.SoftDependency)]                // 0.1.6: move the machine with B
+    [BepInDependency(MoreCompanyGuid, BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency(LethalLibGuid, BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency(CompanyRnDMove.Guid, BepInDependency.DependencyFlags.SoftDependency)] // lets players move the machine with B
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "9_7_8.CosmeticsAsScrap";
         public const string Name = "Cosmetics As Scrap";
-        public const string Version = "0.1.8";
+        public const string Version = "0.1.9";
+        private const string MoreCompanyGuid = "me.swipez.melonloader.morecompany";
+        private const string LethalLibGuid = "evaisa.lethallib";
 
         /// <summary>Bump when the CAS_ messages change shape.</summary>
         public const byte Protocol = 3;
 
         internal static ManualLogSource Log;
-        internal static Plugin Instance;
 
         // Spawning (host)
         internal static ConfigEntry<float> TargetPerMoon;
@@ -53,7 +56,6 @@ namespace CosmeticsAsScrap
 
         private void Awake()
         {
-            Instance = this;
             Log = Logger;
 
             TargetPerMoon = Config.Bind("Spawning", "TargetPerMoon", 1.5f,
@@ -82,10 +84,9 @@ namespace CosmeticsAsScrap
             EnableReroll = Config.Bind("Reroll", "EnableReroll", true,
                 "Put a re-roll machine at the Company. Put a Cosmetic piece in, pay the fee, and it becomes a cosmetic that isn't the one you put in and isn't in the closet.");
             RerollFee = Config.Bind("Reroll", "RerollFee", 10, "Credits taken from the crew's balance for each re-roll.");
-            // 0.1.6: replaces MachineOffset (offsets in the counter's own axes put the machine right in front of the counter)
             MachineGap = Config.Bind("Reroll", "MachineGap", 1.5f, new ConfigDescription(
                 "How far past the end of the Company sell counter the re-roll machine stands, in metres, beside the counter on the players' side. It never stands in front of the counter. With Company R&D 0.19.11 or newer, move it with B instead (the host keeps that spot for everyone). Every player should use the same value.",
-                new AcceptableValueRange<float>(0.5f, 10f)));
+                new AcceptableValueRange<float>(RerollMachine.MinGap, RerollMachine.MaxGap)));
             MachineReach = Config.Bind("Reroll", "MachineReach", 3f, "How close (metres) a player must stand to the machine for the host to accept a re-roll.");
 
             ShowCosmeticOnItem = Config.Bind("Client", "ShowCosmeticOnItem", true,

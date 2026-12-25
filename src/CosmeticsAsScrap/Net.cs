@@ -25,8 +25,20 @@ namespace CosmeticsAsScrap
         private const string Rerolled = "CAS_Rerolled";
         private const string RerollResult = "CAS_RerollResult";
 
-        internal enum Result : byte { Ok, NotFound, NotResolved, NotHeldByYou, NotInShip, AlreadyOwned, RackOnly,
-                                       RerollOff, NotAtMachine, NotEnoughCredits, NothingLeft }
+        internal enum Result : byte
+        {
+            Ok, NotFound, NotResolved, NotHeldByYou, NotInShip, AlreadyOwned, RackOnly,
+            RerollOff, NotAtMachine, NotEnoughCredits, NothingLeft
+        }
+
+        // The game's two ways to take an item out of a hand, looked up once on first use (see RemoveFromHand).
+        private static System.Reflection.MethodInfo despawnHeld, destroySlot;
+        private static bool removersLooked;
+
+        private const int StartBufferBytes = 256;
+        private const int FragmentOverBytes = 1300; // the size MoreCompany switches to fragmented delivery at
+        private const string NotSortedYet = "This cosmetic hasn't been sorted yet. Try again in a moment.";
+        private const string UnknownPlayer = "Someone";
 
         private static bool registered;
         private static bool warnedVersion;
@@ -80,7 +92,7 @@ namespace CosmeticsAsScrap
 
         private static void Send(ulong to, string name, Action<FastBufferWriter> write)
         {
-            var w = new FastBufferWriter(256, Allocator.Temp, int.MaxValue);
+            var w = new FastBufferWriter(StartBufferBytes, Allocator.Temp, int.MaxValue);
             using (w)
             {
                 write(w);
@@ -90,7 +102,7 @@ namespace CosmeticsAsScrap
 
         private static void SendAll(string name, Action<FastBufferWriter> write)
         {
-            var w = new FastBufferWriter(256, Allocator.Temp, int.MaxValue);
+            var w = new FastBufferWriter(StartBufferBytes, Allocator.Temp, int.MaxValue);
             using (w)
             {
                 write(w);
@@ -98,9 +110,9 @@ namespace CosmeticsAsScrap
             }
         }
 
-        // Same threshold MoreCompany uses after its 1.11.0 "too much cosmetic data" fix.
+        // Big messages (a full closet) must be sent in pieces or Netcode drops them.
         private static NetworkDelivery Delivery(FastBufferWriter w) =>
-            w.Length > 1300 ? NetworkDelivery.ReliableFragmentedSequenced : NetworkDelivery.ReliableSequenced;
+            w.Length > FragmentOverBytes ? NetworkDelivery.ReliableFragmentedSequenced : NetworkDelivery.ReliableSequenced;
 
         private static void WriteCloset(FastBufferWriter w)
         {
@@ -159,7 +171,7 @@ namespace CosmeticsAsScrap
             Result res = Validate(sender, item, viaRack);
             if (res == Result.Ok)
             {
-                string who = PlayerFor(sender)?.playerUsername ?? "Someone"; // GUESS (v81 name)
+                string who = PlayerFor(sender)?.playerUsername ?? UnknownPlayer;
                 Closet.HostAdd(item.CosmeticId);
                 item.Apply(item.CosmeticId, true); // now a spare until its holder removes it, so it can't be added twice
                 SendAll(ClosetAdded, w => { w.WriteValueSafe(item.CosmeticId); w.WriteValueSafe(who); });
@@ -174,9 +186,9 @@ namespace CosmeticsAsScrap
         {
             if (item == null) return Result.NotFound;
             if (!item.Resolved) return Result.NotResolved;
-            var holder = item.playerHeldBy;                                                  // GUESS (v81 name)
-            if (holder == null || holder.actualClientId != sender) return Result.NotHeldByYou; // GUESS (v81 name)
-            if (!holder.isInHangarShipRoom) return Result.NotInShip;                         // GUESS (v81 name)
+            var holder = item.playerHeldBy;
+            if (holder == null || holder.actualClientId != sender) return Result.NotHeldByYou;
+            if (!holder.isInHangarShipRoom) return Result.NotInShip;
             if (item.IsSpare || Closet.IsOwned(item.CosmeticId)) return Result.AlreadyOwned;
             if (!viaRack && !GamePatches.AddAnywhereActive()) return Result.RackOnly;
             return Result.Ok;
@@ -194,7 +206,7 @@ namespace CosmeticsAsScrap
         public static void RequestAdd(CosmeticScrap item, bool viaRack)
         {
             if (item == null) return;
-            if (!item.Resolved) { Tip("Not ready", "This cosmetic hasn't been sorted yet. Try again in a moment.", true); return; }
+            if (!item.Resolved) { Tip("Not ready", NotSortedYet, true); return; }
             if (IsHost) { HostHandleAdd(Self, item.NetworkObjectId, viaRack); return; }
             Send(NetworkManager.ServerClientId, AddRequest, w => { w.WriteValueSafe(item.NetworkObjectId); w.WriteValueSafe(viaRack); });
         }
@@ -260,22 +272,27 @@ namespace CosmeticsAsScrap
                 case Result.NotInShip: Tip("Closet", "Bring it inside the ship first.", true); break;
                 case Result.AlreadyOwned: Tip("Closet", "That's already in the closet. You can still sell it.", true); break;
                 case Result.RackOnly: Tip("Closet", "Look at the suit rack and press E to add it.", true); break;
-                case Result.NotResolved: Tip("Closet", "This cosmetic hasn't been sorted yet. Try again in a moment.", true); break;
+                case Result.NotResolved: Tip("Closet", NotSortedYet, true); break;
                 default: Plugin.Log.LogWarning($"Add to closet failed: {res}"); break;
             }
         }
 
-        /// <summary>The holder removes the item through the game's own despawn path. Method names are GUESSES, tried in order.</summary>
+        /// <summary>The holder removes the item through the game's own despawn path. Looked up by name and tried in order, so a
+        /// game version that drops one of them still works.</summary>
         private static void RemoveFromHand(ulong objId)
         {
             var me = StartOfRound.Instance?.localPlayerController;
             var item = Find(objId);
-            if (me == null || item == null || me.currentlyHeldObjectServer != item) return; // GUESS (v81 name)
+            if (me == null || item == null || me.currentlyHeldObjectServer != item) return;
 
-            var despawn = AccessTools.Method(typeof(PlayerControllerB), "DespawnHeldObject");
-            if (despawn != null && despawn.GetParameters().Length == 0) { despawn.Invoke(me, null); return; }
-
-            var destroySlot = AccessTools.Method(typeof(PlayerControllerB), "DestroyItemInSlotAndSync", new[] { typeof(int) });
+            if (!removersLooked)
+            {
+                removersLooked = true;
+                despawnHeld = AccessTools.Method(typeof(PlayerControllerB), "DespawnHeldObject");
+                if (despawnHeld != null && despawnHeld.GetParameters().Length != 0) despawnHeld = null;
+                if (despawnHeld == null) destroySlot = AccessTools.Method(typeof(PlayerControllerB), "DestroyItemInSlotAndSync", new[] { typeof(int) });
+            }
+            if (despawnHeld != null) { despawnHeld.Invoke(me, null); return; }
             if (destroySlot != null) { destroySlot.Invoke(me, new object[] { me.currentItemSlot }); return; }
 
             Plugin.Log.LogError("Couldn't find a way to remove the held Cosmetic piece; it stays as a spare.");
@@ -286,7 +303,7 @@ namespace CosmeticsAsScrap
         public static void RequestReroll(CosmeticScrap item)
         {
             if (item == null) return;
-            if (!item.Resolved) { Tip("Not ready", "This cosmetic hasn't been sorted yet. Try again in a moment.", true); return; }
+            if (!item.Resolved) { Tip("Not ready", NotSortedYet, true); return; }
             if (IsHost) { HostHandleReroll(Self, item.NetworkObjectId); return; }
             Send(NetworkManager.ServerClientId, RerollRequest, w => w.WriteValueSafe(item.NetworkObjectId));
         }
@@ -306,15 +323,15 @@ namespace CosmeticsAsScrap
             if (!Plugin.EnableReroll.Value) res = Result.RerollOff;
             else if (item == null) res = Result.NotFound;
             else if (!item.Resolved) res = Result.NotResolved;
-            else if (item.playerHeldBy == null || item.playerHeldBy.actualClientId != sender) res = Result.NotHeldByYou; // GUESS (v81 names)
+            else if (item.playerHeldBy == null || item.playerHeldBy.actualClientId != sender) res = Result.NotHeldByYou;
             else if (!RerollMachine.InReach(item.playerHeldBy)) res = Result.NotAtMachine;
-            else if (terminal == null || terminal.groupCredits < Plugin.RerollFee.Value) res = Result.NotEnoughCredits;  // GUESS (v81 name)
+            else if (terminal == null || terminal.groupCredits < Plugin.RerollFee.Value) res = Result.NotEnoughCredits;
             else if ((newId = Roller.RollReplacement(item)) == null) res = Result.NothingLeft;
             else res = Result.Ok;
 
             if (res == Result.Ok)
             {
-                string who = PlayerFor(sender)?.playerUsername ?? "Someone"; // GUESS (v81 name)
+                string who = PlayerFor(sender)?.playerUsername ?? UnknownPlayer;
                 terminal.groupCredits -= Mathf.Max(0, Plugin.RerollFee.Value);
                 int credits = terminal.groupCredits;
                 string oldId = item.CosmeticId;
@@ -339,7 +356,7 @@ namespace CosmeticsAsScrap
             r.ReadValueSafe(out int credits);
             if (IsHost) return; // the host already applied both
             var terminal = UnityEngine.Object.FindObjectOfType<Terminal>();
-            if (terminal != null) terminal.groupCredits = credits; // GUESS (v81 name)
+            if (terminal != null) terminal.groupCredits = credits;
             var item = Find(objId);
             if (item != null) item.Apply(id, false);
             else pendingIds[objId] = (id, false, -1);
@@ -360,7 +377,7 @@ namespace CosmeticsAsScrap
                 case Result.NotEnoughCredits: Tip("Re-roll", $"It costs {Plugin.RerollFee.Value} credits.", true); break;
                 case Result.NothingLeft: Tip("Re-roll", "There's no other cosmetic left that the closet doesn't have.", true); break;
                 case Result.NotAtMachine: Tip("Re-roll", "Stand at the machine to re-roll.", true); break;
-                case Result.NotResolved: Tip("Re-roll", "This cosmetic hasn't been sorted yet. Try again in a moment.", true); break;
+                case Result.NotResolved: Tip("Re-roll", NotSortedYet, true); break;
                 case Result.RerollOff: Tip("Re-roll", "The host has re-rolling turned off.", true); break;
                 default: Plugin.Log.LogWarning($"Re-roll failed: {res}"); break;
             }
@@ -380,7 +397,7 @@ namespace CosmeticsAsScrap
 
         public static void Tip(string header, string body, bool warning)
         {
-            try { HUDManager.Instance?.DisplayTip(header, body, warning); } // GUESS (v81 signature: header, body, isWarning, useSave, prefsKey)
+            try { HUDManager.Instance?.DisplayTip(header, body, warning); }
             catch (Exception e) { Plugin.Log.LogInfo($"{header}: {body} ({e.GetType().Name})"); }
         }
     }
